@@ -14,8 +14,8 @@ resource "yandex_kubernetes_cluster" "app" {
       }
 
       location {
-        zone      = local.subnet_b_zone
-        subnet_id = local.subnet_b_id
+        zone      = local.subnet_f_zone
+        subnet_id = local.subnet_f_id
       }
 
       location {
@@ -90,9 +90,9 @@ resource "yandex_kubernetes_node_group" "app_a" {
   }
 }
 
-resource "yandex_kubernetes_node_group" "app_b" {
-  name        = "app-b"
-  description = "Worker in ru-central1-b"
+resource "yandex_kubernetes_node_group" "app_f" {
+  name        = "app-f"
+  description = "Worker in ru-central1-f"
   cluster_id  = yandex_kubernetes_cluster.app.id
   version     = "1.33"
 
@@ -103,16 +103,16 @@ resource "yandex_kubernetes_node_group" "app_b" {
   }
 
   allocation_policy {
-    location { zone = local.subnet_b_zone }
+    location { zone = local.subnet_f_zone }
   }
 
   instance_template {
     platform_id = "standard-v3"
-    name        = "rc1b-app-{instance.short_id}"
+    name        = "rc1f-app-{instance.short_id}"
 
     network_interface {
       nat        = false
-      subnet_ids = [local.subnet_b_id]
+      subnet_ids = [local.subnet_f_id]
     }
 
     resources {
