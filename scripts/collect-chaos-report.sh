@@ -26,17 +26,14 @@ api "$GRAFANA_URL/api/annotations?from=$FROM_MS&to=$TO_MS&limit=2000" > "$OUT_DI
 jq -r '.[] | [.id, (.time / 1000 | floor), .text, (.tags | join(" "))] | @tsv' \
   "$OUT_DIR/annotations.json" > "$OUT_DIR/annotations.tsv"
 
-# --- классификация: chaos-шаги и SG-смены ---
-: > "$OUT_DIR/chaos.tsv"   # epoch zone step target phase
+# --- классификация: SG-смены ---
 : > "$OUT_DIR/sg.tsv"      # epoch zone ng action phase
 while IFS=$'\t' read -r _id epoch text tags; do
   [ -z "${epoch:-}" ] && continue
-  kind=skip
   case " $tags " in
-    *" chaos "*) kind=chaos ;;
-    *" sg "*)    kind=sg ;;
+    *" sg "*) ;;
+    *) continue ;;
   esac
-  [ "$kind" = skip ] && continue
   phase=""
   case " $tags " in
     *" start "*) phase=start ;;
@@ -47,37 +44,14 @@ while IFS=$'\t' read -r _id epoch text tags; do
   case "$zone" in a|b|d) zone="ru-central1-$zone" ;; esac
   [ -z "$zone" ] && continue
   case " $ZONES " in *" $zone "*) ;; *) continue ;; esac
-  if [ "$kind" = chaos ]; then
-    step="$(printf '%s\n' $tags | grep -m1 -E '^(pod-kill|loss|delay|isolate)$' || true)"
-    [ -z "$step" ] && continue
-    target="$(printf '%s\n' $tags | sed -n 's/^target-//p' | head -n1)"
-    [ -z "$target" ] && target=x
-    printf '%s\t%s\t%s\t%s\t%s\n' "$epoch" "$zone" "$step" "$target" "$phase" >> "$OUT_DIR/chaos.tsv"
-  else
-    ng="$(printf '%s\n' $tags | grep -m1 -E '^(elastic-master|elastic-data|app)-[abd]$' || true)"
-    [ -z "$ng" ] && continue
-    action=isolate
-    case "$text" in *restore*) action=restore ;; esac
-    printf '%s\t%s\t%s\t%s\t%s\n' "$epoch" "$zone" "$ng" "$action" "$phase" >> "$OUT_DIR/sg.tsv"
-  fi
+  ng="$(printf '%s\n' $tags | grep -m1 -E '^(elastic-master|elastic-data|app)-[abd]$' || true)"
+  [ -z "$ng" ] && continue
+  action=isolate
+  case "$text" in *restore*) action=restore ;; esac
+  printf '%s\t%s\t%s\t%s\t%s\n' "$epoch" "$zone" "$ng" "$action" "$phase" >> "$OUT_DIR/sg.tsv"
 done < "$OUT_DIR/annotations.tsv"
 
-sort -n -k1,1 "$OUT_DIR/chaos.tsv" > "$OUT_DIR/chaos.sorted"
 sort -n -k1,1 "$OUT_DIR/sg.tsv" > "$OUT_DIR/sg.sorted"
-
-# --- окна chaos: start -> end по (zone, step, target) ---
-# Строки chaos.sorted: epoch zone step target phase.
-awk -F'\t' '
-  $5 == "start" { k = $2 SUBSEP $3 SUBSEP $4; sc[k]++; st[k, sc[k]] = $1 }
-  $5 == "end"   { k = $2 SUBSEP $3 SUBSEP $4; ec[k]++; en[k, ec[k]] = $1 }
-  END {
-    for (k in sc) {
-      n = sc[k]; if (ec[k] < n) n = ec[k]
-      split(k, b, SUBSEP)
-      for (i = 1; i <= n; i++) printf "%s\t%s\t%s\t%s\t%s\n", b[1], b[2], b[3], st[k, i], en[k, i]
-    }
-  }
-' "$OUT_DIR/chaos.sorted" > "$OUT_DIR/chaos_windows.tsv"
 
 # --- окна SG: i-й start -> i-й end по (zone,ng,action) ---
 awk -F'\t' '
@@ -188,21 +162,6 @@ run_event() {
   printf '%s\t%s\n' "$name" "$text" >> "$OUT_DIR/events.txt"
   echo "собрано: $name [$kind $zone $scope${action:+ $action}] $(iso "$start") .. $(iso "$end")"
 }
-
-target_words() {
-  case "$1" in
-    elastic-master) echo "elastic master" ;;
-    elastic-data)   echo "elastic data" ;;
-    loadgen)        echo "loadgen" ;;
-    *)              echo "$1" ;;
-  esac
-}
-while IFS=$'\t' read -r zone step target start end; do
-  [ -z "${zone:-}" ] && continue
-  tw="$(target_words "$target")"
-  short="zone-${zone##*-}"
-  run_event chaos "$zone" "$step $tw" "" "$start" "$end" "$step $tw $short"
-done < "$OUT_DIR/chaos_windows.tsv"
 
 while IFS=$'\t' read -r zone ng action start end; do
   [ -z "${zone:-}" ] && continue

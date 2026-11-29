@@ -46,7 +46,7 @@ PostgreSQL: CloudNativePG, оператор chart **0.25.0** (оператор 1
 
 ## Аннотации Grafana
 
-Изоляция SG и chaos-шаги отмечаются аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group, `chaos-run.sh` — на шаги pod-kill, loss, delay и isolate. Теги: `chaos`/`sg`, зона, шаг, фаза. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`). Недоступен Grafana API — прогон прерывается. Аннотации хранятся в PostgreSQL, поэтому переживают пересоздание подов Grafana.
+Изоляция SG отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group. Теги: `sg`, зона, node group, фаза. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`; новые аннотации — только `sg`, старые `chaos` остаются в истории). Недоступен Grafana API — прогон прерывается. Аннотации хранятся в PostgreSQL, поэтому переживают пересоздание подов Grafana.
 
 ## Требования
 

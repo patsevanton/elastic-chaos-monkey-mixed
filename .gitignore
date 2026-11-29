@@ -51,7 +51,4 @@ vmks-elastic-values.yaml
 traefik-values.yaml
 traefik-elastic-values.yaml
 traefik-app-values.yaml
-chaos-mesh-values.yaml
-chaos-mesh-elastic-values.yaml
-chaos-mesh-app-values.yaml
 loadgen/loadgen

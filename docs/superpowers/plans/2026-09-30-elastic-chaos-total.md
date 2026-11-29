@@ -2,11 +2,11 @@
 
 > Стенд может быть собран, а может быть не собран. Порядок ниже описывает, что должно существовать и как это поднять с нуля. `terraform apply` идемпотентен (собран — `No changes`, не собран — создаёт). `./scripts/apply-eck.sh` можно применять повторно: при неизменных `nodeSets` это no-op. Хаос — только `./scripts/isolate-zone.sh` / `./scripts/restore-zone.sh` / `./scripts/chaos-run.sh`.
 
-**Goal:** Два кластера `elastic` и `app`. В `elastic` — Elasticsearch dedicated master (3, PVC 20 ГиБ) + data (6, PVC 50 ГиБ). loadgen (60 реплик) в `app` пишет и читает Elasticsearch через Traefik кластера `elastic`. Хаос идёт по зонам `a`, `b`, `d` на обоих кластерах сразу.
+**Goal:** Два кластера `elastic` и `app`. В `elastic` — Elasticsearch dedicated master (3, PVC 20 ГиБ) + data (6, PVC 50 ГиБ). loadgen (60 реплик) в `app` пишет и читает Elasticsearch через Traefik кластера `elastic`. Сбой — изоляция зоны `ru-central1-a` на обоих кластерах сразу.
 
 **Architecture:** Общая VPC и SA `elastic-chaos-monkey`. Кластер `elastic` держит ECK, Kibana и Traefik. Кластер `app` держит loadgen, vmks и Traefik. vmagent кластера `elastic` пишет во internal NLB `vminsert` кластера `app`. Изоляция зоны — CLI (`isolate-zone.sh`/`restore-zone.sh`), не `terraform apply`.
 
-**Tech Stack:** Terraform yandex ~> 0.220, Kubernetes 1.33, ECK 3.5.0, Elasticsearch 9.5.4, Traefik chart 41.6.0, victoria-metrics-k8s-stack 0.92.1, Chaos Mesh 2.8.4, goldpinger chart 1.1.3, Go.
+**Tech Stack:** Terraform yandex ~> 0.220, Kubernetes 1.33, ECK 3.5.0, Elasticsearch 9.5.4, Traefik chart 41.6.0, victoria-metrics-k8s-stack 0.92.1, goldpinger chart 1.1.3, Go.
 
 **Spec:** [docs/superpowers/specs/2026-09-30-elastic-chaos-design.md](../specs/2026-09-30-elastic-chaos-design.md)
 
@@ -21,8 +21,7 @@
 - Зону изолировать и чинить только скриптами, не `yc compute instance stop` и не `terraform apply`.
 - `disable-zones` пока не используется: изоляция — только пустой SG, трафик из зоны снимает health-check NLB по нодам. Если вернут — не чаще раза в 2 минуты на один NLB и на все NLB трафика зоны.
 - SA остаётся `elastic-chaos-monkey`. Контексты kubectl: `elastic` и `app`. После destroy/apply контексты перезаписываются `eval "$(terraform output -raw …_credentials_command)"` — это норма.
-- NetworkChaos `direction: both`.
-- Шаг хаоса — 2 минуты (`STEP_SECONDS=120`). Pod-kill повторяется каждые 30 секунд всё окно шага. Между шагами — 5 минут покоя (`QUIET_SECONDS=300`).
+- Окно изоляции — 2 минуты (`STEP_SECONDS=120`). In-cluster chaos (Chaos Mesh) не используется.
 - Документ 2 КБ временный: `id`, `ts`, `zone`, `body`. Состав полей переспросить после реализации.
 - Коммиты — существительное, не инфинитив. Не коммитить без явного запроса пользователя.
 
@@ -40,7 +39,7 @@
 | Deployment / chart | `loadgen`, 60 реплик |
 | Namespace приложения | `load` |
 | Go module | `github.com/patsevanton/elastic-chaos-monkey-mixed/loadgen` |
-| Helm | `loadgen`, `traefik`, `vmks`, `elastic-operator`, `chaos-mesh`, `goldpinger` |
+| Helm | `loadgen`, `traefik`, `vmks`, `elastic-operator`, `goldpinger` |
 | Traefik `elastic` internal | `10.0.1.33` — путь loadgen → ES, не браузер |
 | Traefik `app` internal | `10.0.1.34` |
 | `vminsert` NLB | `10.0.1.35` |
@@ -54,11 +53,11 @@ Terraform: `net.tf` (три подсети `a`/`b`/`d`, NAT), `locals.tf`, `ip-d
 
 Go и chart: `loadgen/` — `go.mod`, `main.go`, `main_test.go`, `Dockerfile`, `chart/` (Deployment + Service + VMServiceScrape, `replicaCount: 60`, env `ES_URL=http://elastic.10.0.1.33.sslip.io`).
 
-Манифесты: `manifests/eck/` (priorityclass, elasticsearch, kibana), `manifests/ingress/` (kibana через public IP, elasticsearch через internal `10.0.1.33`), `manifests/exporter/` (chaos-mesh-scrape, cilium-scrape — `VMServiceScrape`), `manifests/vminsert/nlb.yaml`, `manifests/chaos/` (pod-kill, network-loss, network-delay — ES в ns `elastic` и loadgen в ns `load`).
+Манифесты: `manifests/eck/` (priorityclass, elasticsearch, kibana), `manifests/ingress/` (kibana через public IP, elasticsearch через internal `10.0.1.33`), `manifests/exporter/` (cilium-scrape — `VMServiceScrape`), `manifests/vminsert/nlb.yaml`.
 
 Манифесты скрейпа, которые умеют чарты, задаются через values: Traefik (`metrics.prometheus.serviceMonitor.enabled`), goldpinger (`serviceMonitor.enabled`), prometheus-elasticsearch-exporter (`serviceMonitor.enabled`). loadgen остаётся `VMServiceScrape` в шаблоне чарта. Стандартные Prometheus CRD ставит чарт `prometheus-community/prometheus-operator-crds` 32.0.1; `ServiceMonitor` конвертирует VM-оператор.
 
-Скрипты: `scripts/apply-eck.sh`, `scripts/apply-cnpg.sh`, `scripts/isolate-zone.sh`, `scripts/restore-zone.sh`, `scripts/chaos-run.sh`, `scripts/annotate-grafana.sh`, `scripts/check-chaos.sh`.
+Скрипты: `scripts/apply-eck.sh`, `scripts/apply-cnpg.sh`, `scripts/isolate-zone.sh`, `scripts/restore-zone.sh`, `scripts/chaos-run.sh`, `scripts/annotate-grafana.sh`.
 
 Дашборды: `dashboards/cilium-node-latency.json`, `elastic-loadgen-app.json`, `elasticsearch-cluster.json`, `goldpinger.json`.
 
@@ -69,14 +68,13 @@ Go и chart: `loadgen/` — `go.mod`, `main.go`, `main_test.go`, `Dockerfile`, `
 1. **Terraform.** `export TF_VAR_folder_id=<folder id>`; `terraform init && terraform apply`. Если стенд уже стоит — `No changes`.
 2. **kubeconfig.** `eval "$(terraform output -raw elastic_credentials_command)"` и `eval "$(terraform output -raw app_credentials_command)"`. После destroy/apply контексты всегда перезаписывать — старые endpoint'ы мертвы.
 3. **Prometheus CRD.** `prometheus-community/prometheus-operator-crds` **32.0.1** в оба контекста в namespace `monitoring` — см. [AGENTS.md](../../../AGENTS.md) «Установка Prometheus CRD». Нужны раньше чартов, которые рендерят `ServiceMonitor`.
-4. **Helm-репозитории.** `helm repo add elastic https://helm.elastic.co`, `chaos-mesh https://charts.chaos-mesh.org`, `goldpinger https://bloomberg.github.io/goldpinger`, `prometheus-community https://prometheus-community.github.io/helm-charts`, затем `helm repo update`. Traefik и vmks тянутся по OCI, `helm repo add` им не нужен.
+4. **Helm-репозитории.** `helm repo add elastic https://helm.elastic.co`, `goldpinger https://bloomberg.github.io/goldpinger`, `prometheus-community https://prometheus-community.github.io/helm-charts`, затем `helm repo update`. Traefik и vmks тянутся по OCI, `helm repo add` им не нужен.
 5. **Traefik 41.6.0** в оба контекста: `-f traefik-elastic-values.yaml` в `elastic`, `-f traefik-app-values.yaml` в `app`. `ServiceMonitor` включён в values.
 6. **vmks 0.92.1** — см. [AGENTS.md](../../../AGENTS.md) «Установка VictoriaMetrics»: в `app` сначала namespace, затем `./scripts/apply-cnpg.sh` (ставит оператор CNPG и кластер `pg-grafana` в `vmks`, создаёт secret `pg-grafana-app` — нужен Grafana при старте), затем `helm -f vmks-values.yaml`; в `elastic` — `helm -f vmks-elastic-values.yaml`. После — internal NLB `vminsert` (`NLB_SUBNET_ID="$(terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml | kubectl --context app apply -f -`).
 7. **ECK 3.5.0** в `elastic`: `helm --kube-context elastic upgrade --install elastic-operator elastic/eck-operator --namespace elastic-system --create-namespace --version 3.5.0 --set replicaCount=3`, затем `./scripts/apply-eck.sh`.
 8. **prometheus-elasticsearch-exporter 7.4.0** в `elastic` (ES там): `helm --kube-context elastic upgrade --install elasticsearch-exporter prometheus-community/prometheus-elasticsearch-exporter --namespace elastic --version 7.4.0 -f elasticsearch-exporter-values.yaml`. Раньше был Deployment в `manifests/exporter/elasticsearch-exporter.yaml`.
-9. **Chaos Mesh 2.8.4** в оба контекста (`-f chaos-mesh-elastic-values.yaml`, `-f chaos-mesh-app-values.yaml`), затем `kubectl --context app apply -f manifests/exporter/chaos-mesh-scrape.yaml`.
-10. **goldpinger 1.1.3** в оба контекста (`-f goldpinger-values.yaml`), затем в обоих: `manifests/exporter/cilium-scrape.yaml`.
-11. **loadgen** в `app`: `helm --kube-context app upgrade --install loadgen loadgen/chart --namespace load --create-namespace`. Образ — `ghcr.io/patsevanton/elastic-chaos-monkey-mixed`, тег в `loadgen/chart/values.yaml`, собирается workflow `.github/workflows/docker.yml`.
+9. **goldpinger 1.1.3** в оба контекста (`-f goldpinger-values.yaml`), затем в обоих: `manifests/exporter/cilium-scrape.yaml`.
+10. **loadgen** в `app`: `helm --kube-context app upgrade --install loadgen loadgen/chart --namespace load --create-namespace`. Образ — `ghcr.io/patsevanton/elastic-chaos-monkey-mixed`, тег в `loadgen/chart/values.yaml`, собирается workflow `.github/workflows/docker.yml`.
 
 ### Проверка после установки
 
@@ -88,21 +86,20 @@ Go и chart: `loadgen/` — `go.mod`, `main.go`, `main_test.go`, `Dockerfile`, `
 
 ## Прогон
 
-`yc managed-kubernetes node-group update` меняет security group на живой VM, не пересоздавая узел (hot-replace), поэтому отдельно проверять пересоздание не нужно. Изолируемые группы: `elastic-master-a|b|d`, `elastic-data-a|b|d` — контекст `elastic`; `app-a|b|d` — контекст `app`. Применение SG к трём node group зоны идёт параллельно (три `yc node-group update` в фоне, скрипты ждут все три).
+`yc managed-kubernetes node-group update` меняет security group на живой VM, не пересоздавая узел (hot-replace), поэтому отдельно проверять пересоздание не нужно. Изолируемые группы зоны `a`: `elastic-master-a`, `elastic-data-a` — контекст `elastic`; `app-a` — контекст `app`. Применение SG к трём node group зоны идёт параллельно (три `yc node-group update` в фоне, скрипты ждут все три).
 
 ```bash
 ./scripts/chaos-run.sh
 ```
 
-Порядок зон: `a`, `b`, `d`. На зону: 2 минуты pod-kill (каждые 30 с), 5 минут покой, 2 минуты loss 30% (`direction: both`), покой, 2 минуты delay 500 мс, покой, 2 минуты изоляция, restore, покой. Проверка потери данных — после каждого шага, не только в конце: `_count` только растёт, успешный bulk виден в `mget`.
+Зона одна — `a`. На прогон: 2 минуты изоляции (`STEP_SECONDS=120`), затем restore и ожидание восстановления. Проверка потери данных — после окна изоляции, не только в конце: `_count` только растёт, успешный bulk виден в `mget`.
 
-Стоп: Ctrl-C в `chaos-run.sh` снимает Chaos CR и вызывает restore, если зона изолирована. Вручную: остановить loadgen, `./scripts/restore-zone.sh`, удалить Chaos CR. Не `terraform apply` и не power-off.
+Стоп: Ctrl-C в `chaos-run.sh` вызывает restore, если зона изолирована. Вручную: остановить loadgen, `./scripts/restore-zone.sh`. Не `terraform apply` и не power-off.
 
 ## Review Focus
 
 - Изоляция одной зоны должна сменить SG трёх node group этой зоны (`elastic-master-*`, `elastic-data-*`, `app-*`), не соседних зон и не второго кластера.
 - `terraform apply` во время изоляции не должен вернуть SG: `ignore_changes` на всех девяти node group.
-- Pod-kill не должен убить поды вне зоны шага.
 - После restore оба NLB (`traefik` elastic и `vminsert`) снова принимают зону.
 - Успешный bulk, принятый до сбоя, находится `_count` и `mget`.
 - Master-nodeSet с `volumeClaimTemplates` (PVC 20 ГиБ) — по контракту master с PVC, не без PVC. Проверка — `volumeClaimTemplates` есть у всех шести nodeSet.
