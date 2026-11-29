@@ -13,8 +13,6 @@ locals {
     traefik_ip    = local.traefik_app_ip
     public_ip     = local.traefik_app_public_ip
   })
-  chaos_mesh_elastic_values = templatefile("${path.module}/chaos-mesh-values.yaml.tftpl", {})
-  chaos_mesh_app_values     = templatefile("${path.module}/chaos-mesh-values.yaml.tftpl", {})
 }
 
 resource "local_file" "write_vmks_values" {
@@ -38,18 +36,6 @@ resource "local_file" "write_traefik_elastic_values" {
 resource "local_file" "write_traefik_app_values" {
   content         = local.traefik_app_values
   filename        = "${path.module}/traefik-app-values.yaml"
-  file_permission = "0644"
-}
-
-resource "local_file" "write_chaos_mesh_elastic_values" {
-  content         = local.chaos_mesh_elastic_values
-  filename        = "${path.module}/chaos-mesh-elastic-values.yaml"
-  file_permission = "0644"
-}
-
-resource "local_file" "write_chaos_mesh_app_values" {
-  content         = local.chaos_mesh_app_values
-  filename        = "${path.module}/chaos-mesh-app-values.yaml"
   file_permission = "0644"
 }
 

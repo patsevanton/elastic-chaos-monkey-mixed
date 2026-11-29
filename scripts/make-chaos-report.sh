@@ -69,7 +69,7 @@ dashboard_panel() {
 }
 
 # --- какие метрики показывать для события (и в тексте, и на графике) ---
-# Единый набор на любое событие (chaos и SG): любая метрика, которую AI может
+# Единый набор на любую смену SG: любая метрика, которую AI может
 # упомянуть в «Выводе», обязана присутствовать здесь — тогда ссылки на дашборд
 # и график гарантированно покрывают текст.
 effect_metrics() {
@@ -131,23 +131,23 @@ where_cell() {
 }
 
 label_for() {
-  local kind="$1" zone="$2" scope="$3" action="$4"
-  if [ "$kind" = chaos ]; then printf '**%s**' "$scope"; else printf '`%s SG %s`' "${action:-isolate}" "$scope"; fi
+  local action="$1" scope="$2"
+  printf '`%s SG %s`' "${action:-isolate}" "$scope"
 }
 
 {
   echo "# Отчёт о влиянии аннотаций: зона \`$ZONES\`"
   echo
   echo "**Дата прогона:** $RUN_DATE"
-  echo "**Зона:** \`$ZONES\` (изоляция SG и chaos-тесты выполняются только для неё)"
+  echo "**Зона:** \`$ZONES\` (изоляция SG выполняется только для неё)"
   echo "**Источник данных:** аннотации Grafana + метрики VictoriaMetrics"
   echo "**Сбор:** \`RUN_FROM=<epoch> ZONES=$ZONES scripts/collect-chaos-report.sh\`"
   echo "**Сырые данные:** \`.state/chaos-report-$RUN_DATE/\` (\`windows.tsv\`, \`analysis.tsv\`, \`*.tsv\`)"
   echo
   echo "## Методика"
   echo
-  echo "Скрипт \`scripts/collect-chaos-report.sh\` забирает из Grafana аннотации прогона, классифицирует их на"
-  echo "\`chaos\` (pod-kill/loss/delay/isolate) и \`sg\` (isolate/restore по node group), для каждой"
+  echo "Скрипт \`scripts/collect-chaos-report.sh\` забирает из Grafana аннотации прогона с тегом \`sg\`"
+  echo "(isolate/restore по node group), для каждой"
   echo "запрашивает в VictoriaMetrics метрики эффекта и считает \`pre\`-окно (равное событию, непосредственно перед ним)"
   echo "и \`event\`-окно. Порог «существенное изменение» не задан — значение трактуется по форме кривой, как в README."
   echo
@@ -164,18 +164,6 @@ label_for() {
   echo
   echo "## Сводка по аннотациям"
   echo
-  echo "### Chaos-шаги (зона \`$ZONES\`)"
-  echo
-  echo "| # | Шаг | Дашборд → панель | График | Вывод |"
-  echo "|---|---|---|---|---|"
-  tail -n +2 "$OUT_DIR/windows.tsv" | sort -t$'\t' -k6,6 | while IFS=$'\t' read -r idx kind zone scope action start end pre_start pre_end; do
-    [ -z "${idx:-}" ] && continue
-    [ "$kind" = chaos ] || continue
-    metric_list="$(effect_metrics "$kind" "$scope" "$action")"
-    # shellcheck disable=SC2086
-    printf '| %s | %s | %s | %s | _заполняет AI_ |\n' "$idx" "$(label_for "$kind" "$zone" "$scope" "$action")" "$(where_cell "$pre_start" "$end" $metric_list)" "$(link_for "$idx" "$pre_start" "$end" $metric_list)"
-  done
-  echo
   echo "### Смена security group (зона \`$ZONES\`)"
   echo
   echo "| # | Аннотация | Дашборд → панель | График | Вывод |"
@@ -185,17 +173,16 @@ label_for() {
     [ "$kind" = sg ] || continue
     metric_list="$(effect_metrics "$kind" "$scope" "$action")"
     # shellcheck disable=SC2086
-    printf '| %s | %s | %s | %s | _заполняет AI_ |\n' "$idx" "$(label_for "$kind" "$zone" "$scope" "$action")" "$(where_cell "$pre_start" "$end" $metric_list)" "$(link_for "$idx" "$pre_start" "$end" $metric_list)"
+    printf '| %s | %s | %s | %s | _заполняет AI_ |\n' "$idx" "$(label_for "$action" "$scope")" "$(where_cell "$pre_start" "$end" $metric_list)" "$(link_for "$idx" "$pre_start" "$end" $metric_list)"
   done
   echo
   echo "## Ключевые находки"
   echo
-  echo "_Заполняет AI по \`analysis.tsv\` и графикам: основной вклад, сравнение шагов, связность, сохранность данных._"
+  echo "_Заполняет AI по \`analysis.tsv\` и графикам: основной вклад изоляции, связность, сохранность данных._"
   echo
   echo "## Замечания к качеству данных"
   echo
   echo "- Короткие SG-окна (30–60 c) при \`STEP_QUERY=30\` дают 1–2 точки на метрику — низкоуровневые метрики ES шумные."
-  echo "- \`pod-kill\` задевает поды loadgen: счётчики успевают сброситься (провалы \`es_nodes\`/\`docs\`)."
   echo "- Для повторного прогона отчёта задавать \`RUN_FROM\` = epoch начала прогона."
 } > "$REPORT"
 
