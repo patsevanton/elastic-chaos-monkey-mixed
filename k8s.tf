@@ -47,8 +47,8 @@ resource "yandex_kubernetes_cluster" "elastic_chaos" {
       }
 
       location {
-        zone      = local.subnet_b_zone
-        subnet_id = local.subnet_b_id
+        zone      = local.subnet_f_zone
+        subnet_id = local.subnet_f_id
       }
 
       location {
@@ -122,9 +122,9 @@ resource "yandex_kubernetes_node_group" "elastic_master_a" {
   }
 }
 
-resource "yandex_kubernetes_node_group" "elastic_master_b" {
-  name        = "elastic-master-b"
-  description = "Elasticsearch master in ru-central1-b"
+resource "yandex_kubernetes_node_group" "elastic_master_f" {
+  name        = "elastic-master-f"
+  description = "Elasticsearch master in ru-central1-f"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
   version     = "1.33"
 
@@ -135,16 +135,16 @@ resource "yandex_kubernetes_node_group" "elastic_master_b" {
   }
 
   allocation_policy {
-    location { zone = local.subnet_b_zone }
+    location { zone = local.subnet_f_zone }
   }
 
   instance_template {
     platform_id = "standard-v3"
-    name        = "rc1b-elastic-master-{instance.short_id}"
+    name        = "rc1f-elastic-master-{instance.short_id}"
 
     network_interface {
       nat        = false
-      subnet_ids = [local.subnet_b_id]
+      subnet_ids = [local.subnet_f_id]
     }
 
     resources {
@@ -257,9 +257,9 @@ resource "yandex_kubernetes_node_group" "elastic_data_a" {
   }
 }
 
-resource "yandex_kubernetes_node_group" "elastic_data_b" {
-  name        = "elastic-data-b"
-  description = "Elasticsearch data in ru-central1-b"
+resource "yandex_kubernetes_node_group" "elastic_data_f" {
+  name        = "elastic-data-f"
+  description = "Elasticsearch data in ru-central1-f"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
   version     = "1.33"
 
@@ -270,16 +270,16 @@ resource "yandex_kubernetes_node_group" "elastic_data_b" {
   }
 
   allocation_policy {
-    location { zone = local.subnet_b_zone }
+    location { zone = local.subnet_f_zone }
   }
 
   instance_template {
     platform_id = "standard-v3"
-    name        = "rc1b-elastic-data-{instance.short_id}"
+    name        = "rc1f-elastic-data-{instance.short_id}"
 
     network_interface {
       nat        = false
-      subnet_ids = [local.subnet_b_id]
+      subnet_ids = [local.subnet_f_id]
     }
 
     resources {
