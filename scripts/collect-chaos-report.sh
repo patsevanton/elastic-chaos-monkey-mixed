@@ -40,11 +40,11 @@ while IFS=$'\t' read -r _id epoch text tags; do
     *" end "*)   phase=end ;;
   esac
   [ -z "$phase" ] && continue
-  zone="$(printf '%s\n' $tags | grep -m1 -E '^(ru-central1-)?[abd]$' || true)"
-  case "$zone" in a|b|d) zone="ru-central1-$zone" ;; esac
+  zone="$(printf '%s\n' $tags | grep -m1 -E '^(ru-central1-)?[ade]$' || true)"
+  case "$zone" in a|d|e) zone="ru-central1-$zone" ;; esac
   [ -z "$zone" ] && continue
   case " $ZONES " in *" $zone "*) ;; *) continue ;; esac
-  ng="$(printf '%s\n' $tags | grep -m1 -E '^(elastic-master|elastic-data|app)-[abd]$' || true)"
+  ng="$(printf '%s\n' $tags | grep -m1 -E '^(elastic-master|elastic-data|app)-[ade]$' || true)"
   [ -z "$ng" ] && continue
   action=isolate
   case "$text" in *restore*) action=restore ;; esac

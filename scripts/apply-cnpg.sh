@@ -6,7 +6,7 @@ cd "$ROOT"
 helm --kube-context app upgrade --install cnpg \
   oci://ghcr.io/cloudnative-pg/charts/cloudnative-pg \
   --namespace cnpg-system --create-namespace \
-  --wait --version 0.25.0 --timeout 20m \
+  --wait --version 0.30.0 --timeout 20m \
   -f "$ROOT/cnpg-operator-values.yaml"
 
 kubectl --context app create namespace vmks --dry-run=client -o yaml \
