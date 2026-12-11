@@ -30,11 +30,11 @@ resource "yandex_vpc_subnet" "elastic_chaos_a" {
   route_table_id = yandex_vpc_route_table.rt.id
 }
 
-resource "yandex_vpc_subnet" "elastic_chaos_f" {
+resource "yandex_vpc_subnet" "elastic_chaos_e" {
   folder_id      = var.folder_id
-  name           = "elastic-chaos-f"
+  name           = "elastic-chaos-e"
   v4_cidr_blocks = ["10.0.2.0/24"]
-  zone           = "ru-central1-f"
+  zone           = "ru-central1-e"
   network_id     = yandex_vpc_network.elastic_chaos.id
   route_table_id = yandex_vpc_route_table.rt.id
 }

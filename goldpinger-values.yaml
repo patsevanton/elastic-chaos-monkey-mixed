@@ -1,6 +1,6 @@
 image:
   repository: bloomberg/goldpinger
-  tag: "3.11.3"
+  tag: "3.11.5"
 
 rbac:
   create: true

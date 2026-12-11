@@ -14,8 +14,8 @@ resource "yandex_kubernetes_cluster" "app" {
       }
 
       location {
-        zone      = local.subnet_f_zone
-        subnet_id = local.subnet_f_id
+        zone      = local.subnet_e_zone
+        subnet_id = local.subnet_e_id
       }
 
       location {
@@ -90,9 +90,9 @@ resource "yandex_kubernetes_node_group" "app_a" {
   }
 }
 
-resource "yandex_kubernetes_node_group" "app_f" {
-  name        = "app-f"
-  description = "Worker in ru-central1-f"
+resource "yandex_kubernetes_node_group" "app_e" {
+  name        = "app-e"
+  description = "Worker in ru-central1-e"
   cluster_id  = yandex_kubernetes_cluster.app.id
   version     = "1.33"
 
@@ -103,16 +103,16 @@ resource "yandex_kubernetes_node_group" "app_f" {
   }
 
   allocation_policy {
-    location { zone = local.subnet_f_zone }
+    location { zone = local.subnet_e_zone }
   }
 
   instance_template {
     platform_id = "standard-v3"
-    name        = "rc1f-app-{instance.short_id}"
+    name        = "rc1e-app-{instance.short_id}"
 
     network_interface {
       nat        = false
-      subnet_ids = [local.subnet_f_id]
+      subnet_ids = [local.subnet_e_id]
     }
 
     resources {
@@ -121,8 +121,9 @@ resource "yandex_kubernetes_node_group" "app_f" {
     }
 
     boot_disk {
-      type = "network-hdd"
-      size = 64
+      # В зоне e квота HDD — 20 ГиБ на всю зону, поэтому загрузочный диск на SSD.
+      type = "network-ssd"
+      size = 32
     }
 
     scheduling_policy {
