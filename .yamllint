@@ -1,0 +1,18 @@
+# Правила yamllint для YAML стенда.
+#
+# Длинные строки не ограничиваем: в manifests/ комментарии объясняют решения
+# (квота HDD в зоне e, init-контейнеры sysctl и т. п.), и переносить их ради 80
+# колонок — терять смысл. Остальные правила — штатные, чтобы ловить битую
+# табуляцию, дубли ключей и кривые отступы.
+extends: default
+
+rules:
+  line-length: disable
+  document-start: disable
+  comments-indentation: disable
+  truthy:
+    allowed-values: ["true", "false", "yes", "no", "on", "off"]
+  key-duplicates: enable
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
