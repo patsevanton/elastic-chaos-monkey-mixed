@@ -14,8 +14,8 @@
 
 - Kubernetes 1.33 не менять. Вход — Traefik chart 41.6.0.
 - Ноды k8s без публичного IP. Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — NAT Gateway и route table.
-- Загрузочные диски нод — HDD. Ноды preemptible. Все PVC также HDD.
-- Elasticsearch dedicated: master 2 vCPU / 4 ГБ, PVC 20 ГиБ, heap 1 ГиБ; data 4 vCPU / 8 ГБ, PVC 50 ГиБ, heap 2 ГиБ. Группы `elastic-master-a|b|d` (size 1) и `elastic-data-a|b|d` (size 2).
+- Загрузочные диски нод — HDD, кроме зоны `e`: квота `compute.hddDisks.size.ru-central1-e` — 20 ГиБ на всю зону, поэтому ноды в `e` на SSD 32 ГиБ, PVC Elasticsearch в `e` — `yc-network-ssd`. Ноды preemptible. PVC vmstorage — `yc-network-ssd` во всех зонах.
+- Elasticsearch dedicated: master 2 vCPU / 4 ГБ, PVC 20 ГиБ, heap 1 ГиБ; data 4 vCPU / 16 ГБ, PVC 50 ГиБ, heap 2 ГиБ. Группы `elastic-master-a|d|e` (size 1) и `elastic-data-a|d|e` (size 2).
 - `lifecycle.ignore_changes` на `security_group_ids` у всех девяти node group (6 elastic + 3 app).
 - VictoriaMetrics только в namespace `vmks`. В values отключить scrape и recording-правила control-plane Yandex Managed K8s (etcd, scheduler, controller-manager, `kube-scheduler.rules`).
 - Зону изолировать и чинить только скриптами, не `yc compute instance stop` и не `terraform apply`.
@@ -49,7 +49,7 @@
 
 ## Состав репозитория (as-built)
 
-Terraform: `net.tf` (три подсети `a`/`b`/`d`, NAT), `locals.tf`, `ip-dns.tf` (адреса `10.0.1.33`/`34`/`35` и два публичных), `k8s.tf` (кластер `elastic`, 6 node group), `k8s-app.tf` (кластер `app`, 3 node group), `sg.tf`, `monitoring.tf`, `*.yaml.tftpl`.
+Terraform: `net.tf` (три подсети `a`/`e`/`d`, NAT), `locals.tf`, `ip-dns.tf` (адреса `10.0.1.33`/`34`/`35` и два публичных), `k8s.tf` (кластер `elastic`, 6 node group), `k8s-app.tf` (кластер `app`, 3 node group), `sg.tf`, `monitoring.tf`, `*.yaml.tftpl`.
 
 Go и chart: `loadgen/` — `go.mod`, `main.go`, `main_test.go`, `Dockerfile`, `chart/` (Deployment + Service + VMServiceScrape, `replicaCount: 60`, env `ES_URL=http://elastic.10.0.1.33.sslip.io`).
 
