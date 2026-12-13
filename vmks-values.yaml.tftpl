@@ -1,5 +1,10 @@
+# Класс high (value 4000) — единственный приоритет стенда: он же у Elasticsearch
+# (manifests/eck/elasticsearch.yaml), он же у мониторинга. Создаётся из
+# manifests/eck/priorityclass.yaml в оба кластера. Без него поды vmks с приоритетом
+# по умолчанию 0 вытесняются 60 репликами loadgen.
 grafana:
   replicas: 3
+  priorityClassName: high
   deploymentStrategy:
     type: Recreate
     rollingUpdate: null
@@ -122,6 +127,8 @@ vmalert:
   enabled: false
 alertmanager:
   enabled: false
+# vmalert и alertmanager выключены, поэтому приоритет им не задаётся.
+# При включении — тот же класс high в spec, как у остальных компонентов.
 
 vmsingle:
   enabled: false
@@ -132,6 +139,7 @@ vmcluster:
     replicationFactor: 3
     vmstorage:
       useDefaultResources: false
+      priorityClassName: high
       replicaCount: 3
       podDisruptionBudget:
         minAvailable: 2
@@ -145,14 +153,17 @@ vmcluster:
       storage:
         volumeClaimTemplate:
           spec:
-            # PVC vmstorage может попасть в зону e, где квота HDD — 20 ГиБ,
-            # поэтому все три диска на SSD.
+            # Осознанное отличие от дешёвого стенда на HDD: PVC vmstorage может
+            # попасть в зону e, где квота HDD — 20 ГиБ, поэтому все три диска
+            # на SSD 30 ГиБ. Пересмотр — при упоре замеров в IOPS.
             storageClassName: yc-network-ssd
             accessModes: ["ReadWriteOnce"]
             resources:
               requests:
                 storage: 30Gi
       resources:
+        # 500m/1Gi оставлены осознанно под 60 реплик loadgen и скрейп Elasticsearch:
+        # пересчитывать под больший профиль (slow inserts, OOMKilled) — отдельной задачей.
         limits:
           cpu: "500m"
           memory: 1Gi
@@ -161,6 +172,7 @@ vmcluster:
           memory: 1Gi
     vmselect:
       useDefaultResources: false
+      priorityClassName: high
       replicaCount: 2
       podDisruptionBudget:
         minAvailable: 1
@@ -179,6 +191,7 @@ vmcluster:
           cpu: 100m
           memory: 256Mi
     vminsert:
+      priorityClassName: high
       replicaCount: 2
       podDisruptionBudget:
         minAvailable: 1
@@ -199,9 +212,20 @@ vmcluster:
 
 vmagent:
   spec:
+    priorityClassName: high
     externalLabels:
       cluster_name: app
     replicaCount: 2
     scrapeInterval: 20s
     podDisruptionBudget:
       minAvailable: 1
+
+kube-state-metrics:
+  priorityClassName: high
+
+prometheus-node-exporter:
+  priorityClassName: high
+
+victoria-metrics-operator:
+  priorityClassName: high
+

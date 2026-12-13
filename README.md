@@ -67,6 +67,8 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 
 Каждая смена security group помечается аннотацией в Grafana. На графиках это отдельный слой, синхронизированный по времени со сбоями. Дашборды: `elastic-loadgen-app` (ошибки и латентность приложения), `elasticsearch-cluster` (здоровье кластера, шарды, сохранность данных), `goldpinger` (связность под-в-под), `cilium-node-latency` (сетевая задержка между узлами).
 
+Мониторинг не должен падать раньше продукта, поэтому все компоненты vmks в `app` (Grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter, оператор) запускаются с `priorityClassName: high`. Класс `high` (value 4000) — один на стенд: тот же класс у Elasticsearch, отдельного `vmks-critical` не заводим, потому что приоритет по умолчанию у 60 реплик loadgen — 0, и `high` уже выше. `vmalert` и `alertmanager` в стенде выключены, приоритет им не задаётся. Скрейп и recording-правила control-plane (`kubeControllerManager`, `kubeScheduler`, `kubeEtcd`, группы `etcd`, `kubernetes-system-scheduler`, `kubernetes-system-controller-manager`, `kube-scheduler.rules`) отключены: master в Managed K8s не скрейпится, иначе vmagent плодит `ScrapePoolHasNoTargets`, а vmalert — `RecordingRulesNoData`.
+
 ### Что и как ломается
 
 Ломается только зона `ru-central1-a`, и ломается одним способом — **сетевой изоляцией зоны**. На все три node group этой зоны (`elastic-master-*`, `elastic-data-*`, `app-*`) вешается пустая security group. Нода остаётся `RUNNING`, но перестаёт говорить с внешним миром. Нода выпадает и из балансировщиков: `disable-zones` сейчас не вызывается, зона остаётся в них, а трафик из неё снимает автоматический health-check NLB по нодам. Окно изоляции — **2 минуты** (`STEP_SECONDS=120`), после него зона чинится и стенд ждёт восстановления. Одновременно ломается не больше одной зоны.
@@ -99,7 +101,7 @@ In-cluster chaos проверял поведение «пока зона ещё 
 4. Прогнать проверку security group для каждой изолируемой node group.
 5. Запустить `./scripts/chaos-run.sh`.
 
-Полный пошаговый порядок установки (все helm-команды, манифесты, проверки после установки) — в [AGENTS.md](AGENTS.md) и в [плане стенда](docs/superpowers/plans/2026-09-30-elastic-chaos-total.md). Устройство инфраструктуры — в [INFRASTRUCTURE.md](INFRASTRUCTURE.md), исходный замысел — в [спеке](docs/superpowers/specs/2026-09-30-elastic-chaos-design.md).
+Полный пошаговый порядок установки (все helm-команды, манифесты, проверки после установки) — в [AGENTS.md](AGENTS.md). Устройство инфраструктуры — в [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
 
 Останов: `Ctrl-C` в `chaos-run.sh` снимает изоляцию, если зона уже изолирована, и восстанавливает её. Вручную: остановить нагрузку и вызвать `restore-zone.sh`. Ни `terraform apply`, ни выключение VM для этого не используются.
 
