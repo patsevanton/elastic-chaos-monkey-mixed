@@ -53,10 +53,10 @@
      -f traefik-app-values.yaml
    ```
 
-5. **PriorityClass для vmks.** Класс `high` (value 4000) один на стенд: он же стоит у Elasticsearch, он же нужен компонентам vmks, чтобы 60 реплик loadgen (приоритет по умолчанию 0) не вытесняли мониторинг. В `elastic` класс применяет `./scripts/apply-eck.sh`, в `app` — отдельной командой **до** `helm` vmks, иначе поды vmks останутся `Pending`.
+5. **PriorityClass для vmks.** Компонентам мониторинга нужен класс `vmks-critical` (value 1000000) — выше Elasticsearch (`high`, 4000) и нагрузки loadgen (0), чтобы мониторинг не вытеснялся при давлении. Класс создаётся в контексте `app` отдельной командой **до** `helm` vmks, иначе поды vmks останутся `Pending`. Класс `high` для Elasticsearch применяет `./scripts/apply-eck.sh` в контексте `elastic`.
 
    ```bash
-   kubectl --context app apply -f manifests/eck/priorityclass.yaml
+   kubectl --context app apply -f manifests/vmks/priorityclass.yaml
    ```
 
 6. **Prometheus CRD** — раздел «Установка Prometheus CRD» ниже.
@@ -96,7 +96,7 @@
 - ES: `kubectl --context elastic -n elastic get elasticsearch elastic` — `HEALTH green`, 9 нод; Kibana — green.
 - Индекс: `kubectl --context elastic -n elastic exec elastic-es-master-a-0 -- curl -s 'localhost:9200/load/_settings?pretty'` — 1 primary / 2 replica.
 - loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
-- vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: high`.
+- vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: vmks-critical`.
 - Коннект до публичных IP из `terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
 
 # Установка Prometheus CRD
