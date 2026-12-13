@@ -4,7 +4,7 @@ resource "yandex_kubernetes_cluster" "app" {
   network_id = local.network_id
 
   master {
-    version = "1.33"
+    version = "1.35"
     regional {
       region = "ru-central1"
 
@@ -49,7 +49,7 @@ resource "yandex_kubernetes_node_group" "app_a" {
   name        = "app-a"
   description = "Worker in ru-central1-a"
   cluster_id  = yandex_kubernetes_cluster.app.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -94,7 +94,7 @@ resource "yandex_kubernetes_node_group" "app_e" {
   name        = "app-e"
   description = "Worker in ru-central1-e"
   cluster_id  = yandex_kubernetes_cluster.app.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -140,7 +140,7 @@ resource "yandex_kubernetes_node_group" "app_d" {
   name        = "app-d"
   description = "Worker in ru-central1-d"
   cluster_id  = yandex_kubernetes_cluster.app.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {

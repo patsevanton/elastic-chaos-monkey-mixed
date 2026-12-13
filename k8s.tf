@@ -37,7 +37,7 @@ resource "yandex_kubernetes_cluster" "elastic_chaos" {
   network_id = local.network_id
 
   master {
-    version = "1.33"
+    version = "1.35"
     regional {
       region = "ru-central1"
 
@@ -81,7 +81,7 @@ resource "yandex_kubernetes_node_group" "elastic_master_a" {
   name        = "elastic-master-a"
   description = "Elasticsearch master in ru-central1-a"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -126,7 +126,7 @@ resource "yandex_kubernetes_node_group" "elastic_master_e" {
   name        = "elastic-master-e"
   description = "Elasticsearch master in ru-central1-e"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -172,7 +172,7 @@ resource "yandex_kubernetes_node_group" "elastic_master_d" {
   name        = "elastic-master-d"
   description = "Elasticsearch master in ru-central1-d"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -217,7 +217,7 @@ resource "yandex_kubernetes_node_group" "elastic_data_a" {
   name        = "elastic-data-a"
   description = "Elasticsearch data in ru-central1-a"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -262,7 +262,7 @@ resource "yandex_kubernetes_node_group" "elastic_data_e" {
   name        = "elastic-data-e"
   description = "Elasticsearch data in ru-central1-e"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
@@ -308,7 +308,7 @@ resource "yandex_kubernetes_node_group" "elastic_data_d" {
   name        = "elastic-data-d"
   description = "Elasticsearch data in ru-central1-d"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
-  version     = "1.33"
+  version     = "1.35"
 
   scale_policy {
     fixed_scale {
