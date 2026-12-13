@@ -1,10 +1,9 @@
-# Класс high (value 4000) — единственный приоритет стенда: он же у Elasticsearch
-# (manifests/eck/elasticsearch.yaml), он же у мониторинга. Создаётся из
-# manifests/eck/priorityclass.yaml в оба кластера. Без него поды vmks с приоритетом
-# по умолчанию 0 вытесняются 60 репликами loadgen.
+# Класс vmks-critical (value 1000000) — приоритет мониторинга: выше Elasticsearch
+# (high, 4000) и нагрузки loadgen (0), чтобы поды vmks не вытеснялись при давлении.
+# Создаётся из manifests/vmks/priorityclass.yaml в контекст app до helm vmks.
 grafana:
   replicas: 3
-  priorityClassName: high
+  priorityClassName: vmks-critical
   deploymentStrategy:
     type: Recreate
     rollingUpdate: null
@@ -128,7 +127,7 @@ vmalert:
 alertmanager:
   enabled: false
 # vmalert и alertmanager выключены, поэтому приоритет им не задаётся.
-# При включении — тот же класс high в spec, как у остальных компонентов.
+# При включении — тот же класс vmks-critical в spec, как у остальных компонентов.
 
 vmsingle:
   enabled: false
@@ -139,7 +138,7 @@ vmcluster:
     replicationFactor: 3
     vmstorage:
       useDefaultResources: false
-      priorityClassName: high
+      priorityClassName: vmks-critical
       replicaCount: 3
       podDisruptionBudget:
         minAvailable: 2
@@ -172,7 +171,7 @@ vmcluster:
           memory: 1Gi
     vmselect:
       useDefaultResources: false
-      priorityClassName: high
+      priorityClassName: vmks-critical
       replicaCount: 2
       podDisruptionBudget:
         minAvailable: 1
@@ -191,7 +190,7 @@ vmcluster:
           cpu: 100m
           memory: 256Mi
     vminsert:
-      priorityClassName: high
+      priorityClassName: vmks-critical
       replicaCount: 2
       podDisruptionBudget:
         minAvailable: 1
@@ -212,7 +211,7 @@ vmcluster:
 
 vmagent:
   spec:
-    priorityClassName: high
+    priorityClassName: vmks-critical
     externalLabels:
       cluster_name: app
     replicaCount: 2
@@ -221,11 +220,11 @@ vmagent:
       minAvailable: 1
 
 kube-state-metrics:
-  priorityClassName: high
+  priorityClassName: vmks-critical
 
 prometheus-node-exporter:
-  priorityClassName: high
+  priorityClassName: vmks-critical
 
 victoria-metrics-operator:
-  priorityClassName: high
+  priorityClassName: vmks-critical
 

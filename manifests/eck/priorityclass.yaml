@@ -4,4 +4,4 @@ metadata:
   name: high
 value: 4000
 globalDefault: false
-description: "Elasticsearch и мониторинг vmks: не вытесняются нагрузкой loadgen"
+description: "Elasticsearch pods"
