@@ -105,6 +105,16 @@ In-cluster chaos проверял поведение «пока зона ещё 
 
 Останов: `Ctrl-C` в `chaos-run.sh` снимает изоляцию, если зона уже изолирована, и восстанавливает её. Вручную: остановить нагрузку и вызвать `restore-zone.sh`. Ни `terraform apply`, ни выключение VM для этого не используются.
 
+#### Проверка манифестов
+
+Манифесты проверяются без кластера — тем же набором, который CI гоняет на каждый pull request:
+
+```bash
+./scripts/validate-manifests.sh
+```
+
+`kubeconform -strict` проверяет `manifests/` и рендер `helm template loadgen/chart` по схемам Kubernetes 1.35 и CRD-схемам из `datreeio/CRDs-catalog`, затем `yamllint` проверяет стиль. Нужны `helm`, `kubeconform` 0.8.0, `yamllint` 1.37.1 и сеть; кластер не нужен. Ресурс, для которого в каталоге нет схемы, уходит в `skipped` — гейт стоит на `invalid = 0`. Шаблон `loadgen/chart/templates/deploy.yaml` — Go-шаблон, его покрывает kubeconform по рендеру, а не yamllint. Workflow — `.github/workflows/checks.yml`.
+
 ### Границы эксперимента
 
 Осознанно вне рамок: Rally и бенчмарк-корпус; geo-запросы; выключение VM (`yc compute instance stop`); in-cluster chaos (Chaos Mesh) — из стенда убран; сравнение dedicated и mixed как отдельный эксперимент; публичный Elasticsearch и TLS на HTTP; автотесты хаоса в CI. Версии Kubernetes, Elasticsearch, ECK и Traefik в рамках стенда не меняются.
