@@ -15,6 +15,90 @@
 - Ноды k8s без публичного IP. Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `k8s.tf`/`k8s-app.tf`), это осознанное решение для доступа с ноутбука, не нарушение правила.
 - Стандартные Prometheus CRD (`monitoring.coreos.com/v1`) ставятся чартом `prometheus-community/prometheus-operator-crds` (33.0.2) в оба контекста **до** чартов, которые рендерят `ServiceMonitor` (Traefik, goldpinger, prometheus-elasticsearch-exporter). Сам prometheus-operator не ставится: `ServiceMonitor` собирает конвертер VM-оператора (в `victoria-metrics-k8s-stack` `victoria-metrics-operator.operator.disable_prometheus_converter: false`), преобразуя их в `VMServiceScrape`.
 
+# Установка стенда с нуля
+
+Требования: `yc` CLI, Terraform ≥ 1.3, `kubectl`, Helm ≥ 3, `jq`, `curl`, `envsubst`.
+
+1. **Terraform.** Стенд может быть собран или не собран: `terraform apply` идемпотентен.
+
+   ```bash
+   export TF_VAR_folder_id=<folder id>
+   terraform init && terraform apply
+   ```
+
+2. **kubeconfig.** После `destroy`/`apply` контексты всегда перезаписывать — старые endpoint'ы мертвы.
+
+   ```bash
+   eval "$(terraform output -raw elastic_credentials_command)"
+   eval "$(terraform output -raw app_credentials_command)"
+   ```
+
+3. **Helm-репозитории.** Traefik и vmks тянутся по OCI, `helm repo add` им не нужен.
+
+   ```bash
+   helm repo add elastic https://helm.elastic.co
+   helm repo add goldpinger https://bloomberg.github.io/goldpinger
+   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+   helm repo update
+   ```
+
+4. **Traefik 43.1.0** в оба контекста: `-f traefik-elastic-values.yaml` в `elastic`, `-f traefik-app-values.yaml` в `app`. `ServiceMonitor` включён в values, отдельный манифест скрейпа не нужен.
+
+   ```bash
+   helm --kube-context elastic upgrade --install traefik oci://ghcr.io/traefik/helm/traefik \
+     --namespace traefik --create-namespace --version 43.1.0 \
+     -f traefik-elastic-values.yaml
+   helm --kube-context app upgrade --install traefik oci://ghcr.io/traefik/helm/traefik \
+     --namespace traefik --create-namespace --version 43.1.0 \
+     -f traefik-app-values.yaml
+   ```
+
+5. **PriorityClass для vmks.** Класс `high` (value 4000) один на стенд: он же стоит у Elasticsearch, он же нужен компонентам vmks, чтобы 60 реплик loadgen (приоритет по умолчанию 0) не вытесняли мониторинг. В `elastic` класс применяет `./scripts/apply-eck.sh`, в `app` — отдельной командой **до** `helm` vmks, иначе поды vmks останутся `Pending`.
+
+   ```bash
+   kubectl --context app apply -f manifests/eck/priorityclass.yaml
+   ```
+
+6. **Prometheus CRD** — раздел «Установка Prometheus CRD» ниже.
+7. **VictoriaMetrics** — раздел «Установка VictoriaMetrics» ниже: сначала namespace `vmks` и `./scripts/apply-cnpg.sh` в `app`, затем `helm`, затем internal NLB `vminsert`.
+8. **ECK 3.6.0** в `elastic`: оператор, затем манифесты ECK и Kibana. `apply-eck.sh` можно применять повторно — при неизменных `nodeSets` это no-op.
+
+   ```bash
+   helm --kube-context elastic upgrade --install elastic-operator elastic/eck-operator \
+     --namespace elastic-system --create-namespace --version 3.6.0 --set replicaCount=3
+   ./scripts/apply-eck.sh
+   ```
+
+9. **prometheus-elasticsearch-exporter 8.3.0** — раздел «Установка prometheus-elasticsearch-exporter» ниже.
+10. **goldpinger 1.2.0** в оба контекста (образ `bloomberg/goldpinger:3.11.5`), затем `manifests/exporter/cilium-scrape.yaml` в оба контекста. `ServiceMonitor` goldpinger включён в values.
+
+    ```bash
+    helm --kube-context app upgrade --install goldpinger goldpinger/goldpinger \
+      --namespace goldpinger --create-namespace \
+      --version 1.2.0 -f goldpinger-values.yaml
+    helm --kube-context elastic upgrade --install goldpinger goldpinger/goldpinger \
+      --namespace goldpinger --create-namespace \
+      --version 1.2.0 -f goldpinger-values.yaml
+    kubectl --context app apply -f manifests/exporter/cilium-scrape.yaml
+    kubectl --context elastic apply -f manifests/exporter/cilium-scrape.yaml
+    ```
+
+11. **loadgen** в `app`: образ `ghcr.io/patsevanton/elastic-chaos-monkey-mixed`, тег в `loadgen/chart/values.yaml`, собирается workflow `.github/workflows/docker.yml`.
+
+    ```bash
+    helm --kube-context app upgrade --install loadgen loadgen/chart \
+      --namespace load --create-namespace
+    ```
+
+### Проверка после установки
+
+- Поды обоих кластеров: нет вне `Running`/`Completed`.
+- ES: `kubectl --context elastic -n elastic get elasticsearch elastic` — `HEALTH green`, 9 нод; Kibana — green.
+- Индекс: `kubectl --context elastic -n elastic exec elastic-es-master-a-0 -- curl -s 'localhost:9200/load/_settings?pretty'` — 1 primary / 2 replica.
+- loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
+- vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: high`.
+- Коннект до публичных IP из `terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
+
 # Установка Prometheus CRD
 
 ```bash
@@ -70,5 +154,3 @@ helm --kube-context elastic upgrade --install elasticsearch-exporter \
     --wait --version 8.3.0 --timeout 5m \
     -f elasticsearch-exporter-values.yaml
 ```
-
-Полный порядок установки стенда с нуля — в [docs/superpowers/plans/2026-09-30-elastic-chaos-total.md](docs/superpowers/plans/2026-09-30-elastic-chaos-total.md).
