@@ -1,6 +1,6 @@
 # Развёртывание инфраструктуры: Terraform
 
-Два Yandex Managed Kubernetes 1.33 в одной VPC. `elastic`: шесть node group, master 2 vCPU / 4 ГБ (по одной ноде в зоне) и data 4 vCPU / 16 ГБ (по две ноды в зоне) в `ru-central1-a`/`d`/`e`. `app`: три node group 4 vCPU / 16 ГБ, по одной в тех же зонах. Ноды preemptible, без публичного IP. Загрузочные диски — HDD, кроме зоны `e`: квота `compute.hddDisks.size.ru-central1-e` — 20 ГиБ на всю зону, поэтому ноды зоны `e` на SSD с загрузочным диском 32 ГиБ, PVC Elasticsearch в `e` — `yc-network-ssd`, PVC vmstorage — `yc-network-ssd` во всех зонах (30 ГиБ HDD не влезает в квоту `e`). Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `k8s.tf`/`k8s-app.tf`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — один NAT Gateway. Публичные IP только у внешних NLB Traefik. Между кластерами — internal NLB Traefik.
+Два Yandex Managed Kubernetes 1.35 в одной VPC. `elastic`: шесть node group, master 2 vCPU / 4 ГБ (по одной ноде в зоне) и data 4 vCPU / 16 ГБ (по две ноды в зоне) в `ru-central1-a`/`d`/`e`. `app`: три node group 4 vCPU / 16 ГБ, по одной в тех же зонах. Ноды preemptible, без публичного IP. Загрузочные диски — HDD, кроме зоны `e`: квота `compute.hddDisks.size.ru-central1-e` — 20 ГиБ на всю зону, поэтому ноды зоны `e` на SSD с загрузочным диском 32 ГиБ, PVC Elasticsearch в `e` — `yc-network-ssd`, PVC vmstorage — `yc-network-ssd` во всех зонах (30 ГиБ HDD не влезает в квоту `e`). Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `k8s.tf`/`k8s-app.tf`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — один NAT Gateway. Публичные IP только у внешних NLB Traefik. Между кластерами — internal NLB Traefik.
 
 Service account: `elastic-chaos-monkey`.
 
@@ -61,3 +61,5 @@ terraform apply
 eval "$(terraform output -raw elastic_credentials_command)"
 eval "$(terraform output -raw app_credentials_command)"
 ```
+
+Мастер Managed K8s обновляется только на один минор за раз, поэтому переход 1.33 → 1.35 — это два `terraform apply`: сначала `version` в `k8s.tf`/`k8s-app.tf` меняется на `1.34` (мастер и node group), затем на `1.35`. Группа узлов не может быть новее мастера. Стенд одноразовый: если промежуточная версия уже закрыта в канале `STABLE`, быстрее пересоздать кластеры.
