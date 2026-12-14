@@ -140,6 +140,8 @@ vmcluster:
       useDefaultResources: false
       priorityClassName: vmks-critical
       replicaCount: 3
+      extraArgs:
+        dedup.minScrapeInterval: 20s
       podDisruptionBudget:
         minAvailable: 2
       topologySpreadConstraints:
@@ -173,12 +175,14 @@ vmcluster:
       useDefaultResources: false
       priorityClassName: vmks-critical
       replicaCount: 2
+      extraArgs:
+        dedup.minScrapeInterval: 20s
       podDisruptionBudget:
         minAvailable: 1
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: vmselect
@@ -197,7 +201,7 @@ vmcluster:
       topologySpreadConstraints:
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
-          whenUnsatisfiable: ScheduleAnyway
+          whenUnsatisfiable: DoNotSchedule
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: vminsert
@@ -221,10 +225,35 @@ vmagent:
 
 kube-state-metrics:
   priorityClassName: vmks-critical
+  replicas: 2
+  podDisruptionBudget:
+    minAvailable: 1
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: kube-state-metrics
+  # instance — pod IP цели: у двух реплик он разный. labeldrop нужен, чтобы
+  # VictoriaMetrics дедуплицировал kube_* от двух подов KSM.
+  vmScrape:
+    spec:
+      endpoints:
+        - port: http
+          honorLabels: true
+          # pod — лейбл цели (имя пода KSM от service discovery): у двух реплик
+          # он разный. Снимаем только целевой pod, собственный pod у kube_pod_*
+          # остаётся. instance — адрес пода цели, тоже разный у реплик.
+          relabelConfigs:
+            - action: labeldrop
+              regex: pod
+          metricRelabelConfigs:
+            - action: labeldrop
+              regex: (uid|container_id|image_id|instance)
 
 prometheus-node-exporter:
   priorityClassName: vmks-critical
 
 victoria-metrics-operator:
   priorityClassName: vmks-critical
-

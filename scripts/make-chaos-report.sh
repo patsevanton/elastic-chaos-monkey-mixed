@@ -69,7 +69,7 @@ dashboard_panel() {
 }
 
 # --- какие метрики показывать для события (и в тексте, и на графике) ---
-# Единый набор на любую смену SG: любая метрика, которую AI может
+# Единый набор на любое событие изоляции (SG или NLB): любая метрика, которую AI может
 # упомянуть в «Выводе», обязана присутствовать здесь — тогда ссылки на дашборд
 # и график гарантированно покрывают текст.
 effect_metrics() {
@@ -131,23 +131,27 @@ where_cell() {
 }
 
 label_for() {
-  local action="$1" scope="$2"
-  printf '`%s SG %s`' "${action:-isolate}" "$scope"
+  local kind="$1" action="$2" scope="$3"
+  if [ "$kind" = nlb ]; then
+    printf "\`%s NLB %s\`" "${action:-isolate}" "$scope"
+  else
+    printf "\`%s SG %s\`" "${action:-isolate}" "$scope"
+  fi
 }
 
 {
   echo "# Отчёт о влиянии аннотаций: зона \`$ZONES\`"
   echo
   echo "**Дата прогона:** $RUN_DATE"
-  echo "**Зона:** \`$ZONES\` (изоляция SG выполняется только для неё)"
+  echo "**Зона:** \`$ZONES\` (изоляция зоны выполняется только для неё)"
   echo "**Источник данных:** аннотации Grafana + метрики VictoriaMetrics"
   echo "**Сбор:** \`RUN_FROM=<epoch> ZONES=$ZONES scripts/collect-chaos-report.sh\`"
   echo "**Сырые данные:** \`.state/chaos-report-$RUN_DATE/\` (\`windows.tsv\`, \`analysis.tsv\`, \`*.tsv\`)"
   echo
   echo "## Методика"
   echo
-  echo "Скрипт \`scripts/collect-chaos-report.sh\` забирает из Grafana аннотации прогона с тегом \`sg\`"
-  echo "(isolate/restore по node group), для каждой"
+  echo "Скрипт \`scripts/collect-chaos-report.sh\` забирает из Grafana аннотации прогона с тегами \`sg\` и \`nlb\`"
+  echo "(isolate/restore пустого SG по node group или disable-zones/enable-zones на NLB), для каждой"
   echo "запрашивает в VictoriaMetrics метрики эффекта и считает \`pre\`-окно (равное событию, непосредственно перед ним)"
   echo "и \`event\`-окно. Порог «существенное изменение» не задан — значение трактуется по форме кривой, как в README."
   echo
@@ -164,18 +168,24 @@ label_for() {
   echo
   echo "## Сводка по аннотациям"
   echo
-  echo "### Смена security group (зона \`$ZONES\`)"
-  echo
-  echo "| # | Аннотация | Дашборд → панель | График | Вывод |"
-  echo "|---|---|---|---|---|"
-  tail -n +2 "$OUT_DIR/windows.tsv" | sort -t$'\t' -k6,6 | while IFS=$'\t' read -r idx kind zone scope action start end pre_start pre_end; do
-    [ -z "${idx:-}" ] && continue
-    [ "$kind" = sg ] || continue
-    metric_list="$(effect_metrics "$kind" "$scope" "$action")"
-    # shellcheck disable=SC2086
-    printf '| %s | %s | %s | %s | _заполняет AI_ |\n' "$idx" "$(label_for "$action" "$scope")" "$(where_cell "$pre_start" "$end" $metric_list)" "$(link_for "$idx" "$pre_start" "$end" $metric_list)"
+  for kind in sg nlb; do
+    if [ "$kind" = sg ]; then
+      echo "### Смена security group (зона \`$ZONES\`)"
+    else
+      echo "### Отключение зоны на NLB (зона \`$ZONES\`)"
+    fi
+    echo
+    echo "| # | Аннотация | Дашборд → панель | График | Вывод |"
+    echo "|---|---|---|---|---|"
+    tail -n +2 "$OUT_DIR/windows.tsv" | sort -t$'\t' -k6,6 | while IFS=$'\t' read -r idx ekind _zone scope action _start end pre_start _pre_end; do
+      [ -z "${idx:-}" ] && continue
+      [ "$ekind" = "$kind" ] || continue
+      metric_list="$(effect_metrics "$kind" "$scope" "$action")"
+      # shellcheck disable=SC2086
+      printf '| %s | %s | %s | %s | _заполняет AI_ |\n' "$idx" "$(label_for "$kind" "$action" "$scope")" "$(where_cell "$pre_start" "$end" $metric_list)" "$(link_for "$idx" "$pre_start" "$end" $metric_list)"
+    done
+    echo
   done
-  echo
   echo "## Ключевые находки"
   echo
   echo "_Заполняет AI по \`analysis.tsv\` и графикам: основной вклад изоляции, связность, сохранность данных._"

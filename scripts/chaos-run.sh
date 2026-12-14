@@ -1,11 +1,30 @@
 #!/usr/bin/env bash
-# chaos-run.sh — прогон единственного сценария стенда: изоляция зоны ru-central1-a.
-# In-cluster chaos (Chaos Mesh) из стенда убран: сбой задаётся на уровне облака
-# пустым SG на node group зоны через isolate-zone.sh / restore-zone.sh.
+# chaos-run.sh — прогон сценария изоляции зоны ru-central1-a.
+# Метод задаётся --method sg (по умолчанию, пустой SG на node group) или
+# --method nlb-disable (disable-zones на всех NLB стенда); сам сбой выполняет
+# isolate-zone.sh, откат — restore-zone.sh (в том числе из trap на EXIT).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 STEP="${STEP_SECONDS:-120}"
+METHOD="${METHOD:-sg}"
+NLB_HOLD="${NLB_HOLD:-180}"
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --method)
+      [ "$#" -ge 2 ] || { echo "нужен аргумент у --method" >&2; exit 1; }
+      METHOD="$2"; shift 2 ;;
+    --method=*)
+      METHOD="${1#*=}"; shift ;;
+    --nlb-hold)
+      [ "$#" -ge 2 ] || { echo "нужен аргумент у --nlb-hold" >&2; exit 1; }
+      NLB_HOLD="$2"; shift 2 ;;
+    --nlb-hold=*)
+      NLB_HOLD="${1#*=}"; shift ;;
+    *)
+      echo "неизвестный аргумент: $1" >&2; exit 1 ;;
+  esac
+done
 
 cleanup() {
   if [ -f "$ROOT/.state/zone-isolate.env" ]; then
@@ -17,6 +36,7 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 # Перед началом работ: если остался state от прошлого прогона — восстановить зону.
 # State удаляет только успешный restore-zone.sh (и это единственный удаляющий его
@@ -35,8 +55,8 @@ preflight_state() {
 preflight_state
 
 zone=ru-central1-a
-echo "zone $zone isolate"
-"$ROOT/scripts/isolate-zone.sh" "$zone"
+echo "zone $zone isolate method=$METHOD"
+"$ROOT/scripts/isolate-zone.sh" "$zone" --method "$METHOD" --nlb-hold "$NLB_HOLD"
 sleep "$STEP"
 "$ROOT/scripts/restore-zone.sh"
 echo "zone $zone restored"
