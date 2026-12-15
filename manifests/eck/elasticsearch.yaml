@@ -24,6 +24,9 @@ spec:
       count: 1
       config:
         node.roles: ["master"]
+        # Реплики всех системных индексов (.kibana*, .security*, .tasks …): clamp(data-узлы − 1, 1, 2),
+        # на шести узлах стенда это две копии. Явное значение перебивает descriptor-значение (.kibana: 0-1).
+        cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
         xpack.security.authc.anonymous.authz_exception: false
@@ -64,6 +67,7 @@ spec:
       count: 1
       config:
         node.roles: ["master"]
+        cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
         xpack.security.authc.anonymous.authz_exception: false
@@ -105,6 +109,7 @@ spec:
       count: 1
       config:
         node.roles: ["master"]
+        cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
         xpack.security.authc.anonymous.authz_exception: false
@@ -148,6 +153,7 @@ spec:
         node.attr.zone: ru-central1-a
         cluster.routing.allocation.awareness.attributes: k8s_node_name,zone
         cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-e,ru-central1-d
+        cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
         xpack.security.authc.anonymous.authz_exception: false
@@ -199,6 +205,7 @@ spec:
         node.attr.zone: ru-central1-e
         cluster.routing.allocation.awareness.attributes: k8s_node_name,zone
         cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-e,ru-central1-d
+        cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
         xpack.security.authc.anonymous.authz_exception: false
@@ -251,6 +258,7 @@ spec:
         node.attr.zone: ru-central1-d
         cluster.routing.allocation.awareness.attributes: k8s_node_name,zone
         cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-e,ru-central1-d
+        cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
         xpack.security.authc.anonymous.authz_exception: false

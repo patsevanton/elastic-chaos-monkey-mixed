@@ -43,7 +43,19 @@
    helm repo update
    ```
 
-4. **Prometheus CRD** — раздел «Установка Prometheus CRD» ниже. Ставится **до** Traefik, goldpinger, exporter и vmks: их чарты рендерят `ServiceMonitor` (Traefik 43.3.0 на чистом кластере без CRD падает с `You have to deploy monitoring.coreos.com/v1 first`).
+4. **Prometheus CRD.** Ставится **до** Traefik, goldpinger, exporter и vmks: их чарты рендерят `ServiceMonitor` (Traefik 43.3.0 на чистом кластере без CRD падает с `You have to deploy monitoring.coreos.com/v1 first`).
+
+   ```bash
+   helm --kube-context app upgrade --install prometheus-operator-crds \
+       prometheus-community/prometheus-operator-crds \
+       --namespace monitoring --create-namespace \
+       --wait --version 33.0.2 --timeout 5m
+   helm --kube-context elastic upgrade --install prometheus-operator-crds \
+       prometheus-community/prometheus-operator-crds \
+       --namespace monitoring --create-namespace \
+       --wait --version 33.0.2 --timeout 5m
+   ```
+
 5. **Traefik 43.3.0** в оба контекста: `-f traefik-elastic-values.yaml` в `elastic`, `-f traefik-app-values.yaml` в `app`. `ServiceMonitor` включён в values, отдельный манифест скрейпа не нужен.
 
    ```bash
@@ -99,19 +111,6 @@
 - loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
 - vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: vmks-critical`.
 - Коннект до публичных IP из `terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
-
-# Установка Prometheus CRD
-
-```bash
-helm --kube-context app upgrade --install prometheus-operator-crds \
-    prometheus-community/prometheus-operator-crds \
-    --namespace monitoring --create-namespace \
-    --wait --version 33.0.2 --timeout 5m
-helm --kube-context elastic upgrade --install prometheus-operator-crds \
-    prometheus-community/prometheus-operator-crds \
-    --namespace monitoring --create-namespace \
-    --wait --version 33.0.2 --timeout 5m
-```
 
 # Установка VictoriaMetrics
 
