@@ -37,7 +37,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 
 ## Аннотации Grafana
 
-Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; новые аннотации — `sg` или `nlb`, старые `chaos` остаются в истории). 
+Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; аннотации изоляции ставятся с тегом `sg` или `nlb`).
 
 ## Установка стенда с нуля
 
@@ -50,7 +50,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
    terraform init && terraform apply
    ```
 
-2. **kubeconfig.** После `destroy`/`apply` контексты всегда перезаписывать — старые endpoint'ы мертвы.
+2. **kubeconfig.** После `destroy`/`apply` контексты всегда перезаписывать — прежние endpoint'ы перестают работать.
 
    ```bash
    eval "$(terraform output -raw elastic_credentials_command)"
@@ -168,7 +168,7 @@ NLB_SUBNET_ID="$(terraform output -raw nlb_subnet_id)" envsubst < manifests/vmin
 
 ## Установка prometheus-elasticsearch-exporter
 
-В контексте `elastic` (ES живёт там), helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** с `-f elasticsearch-exporter-values.yaml`: 3 реплики с spread по зонам, `es.uri` на `elastic-es-http.elastic.svc:9200`, `serviceMonitor.enabled: true`. Deployment в манифестах больше нет.
+В контексте `elastic` (ES живёт там), helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** с `-f elasticsearch-exporter-values.yaml`: 3 реплики с spread по зонам, `es.uri` на `elastic-es-http.elastic.svc:9200`, `serviceMonitor.enabled: true`. Deployment в манифестах отсутствует.
 
 ```bash
 helm --kube-context elastic upgrade --install elasticsearch-exporter \
