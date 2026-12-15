@@ -16,25 +16,24 @@ Reserved internal IP в подсети `a`: Traefik `elastic` `10.0.1.33`, Traef
 
 ## Traefik
 
-Chart **43.1.0**, 3 реплики. На каждом кластере два Service: internal NLB (`web`) и внешний NLB (`public`). Кластер `elastic`: `traefik-elastic-values.yaml`. Кластер `app`: `traefik-app-values.yaml`.
+Chart **43.3.0**, 3 реплики. На каждом кластере два Service: internal NLB (`web`) и внешний NLB (`public`). Кластер `elastic`: `traefik-elastic-values.yaml`. Кластер `app`: `traefik-app-values.yaml`.
 
 ## VictoriaMetrics
 
-Оба кластера, namespace `vmks`, chart **0.100.1**. `app`: Grafana 1 реплика, снаружи через публичный NLB Traefik, VMCluster RF=3, vmstorage 30 ГиБ (SSD). `elastic`: тот же chart без Grafana — CRD оператора для `VMAgent`. Control-plane scrape и recording-правила выключены в обоих. `vminsert` публикуется Service `vminsert-nlb` на `10.0.1.35:8480`. vmagent кластера `elastic` пишет туда remote write, не в vmagent `app`.
+Оба кластера, namespace `vmks`, chart **0.100.2**. `app`: Grafana 1 реплика, снаружи через публичный NLB Traefik, VMCluster RF=3, vmstorage 30 ГиБ (SSD). `elastic`: тот же chart без Grafana — CRD оператора для `VMAgent`. Control-plane scrape и recording-правила выключены в обоих. `vminsert` публикуется Service `vminsert-nlb` на `10.0.1.35:8480`. vmagent кластера `elastic` пишет туда remote write, не в vmagent `app`.
 
 Стандартные Prometheus CRD (`monitoring.coreos.com/v1`) ставит чарт `prometheus-community/prometheus-operator-crds` **33.0.2** в оба кластера (namespace `monitoring`) — до чартов, которые рендерят `ServiceMonitor` (Traefik, goldpinger, prometheus-elasticsearch-exporter). Сам prometheus-operator не ставится: `ServiceMonitor` собирает конвертер VM-оператора. Метрики Elasticsearch отдаёт helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** в кластере `elastic` (3 реплики, `serviceMonitor.enabled: true`).
 
 ## Изоляция зоны
 
-Пустой SG `zone-isolation`. `lifecycle.ignore_changes` на `security_group_ids` у всех девяти node group. Переключение только `./scripts/isolate-zone.sh` / `./scripts/restore-zone.sh`. State: `.state/zone-isolate.env`.
+Пустой SG `zone-isolation` и четыре NLB стенда. `lifecycle.ignore_changes` на `security_group_ids` у всех девяти node group. Переключение только `./scripts/isolate-zone.sh` / `./scripts/restore-zone.sh`. State: `.state/zone-isolate.env` (`METHOD`, SG или id NLB).
 
-Isolate ставит пустой SG на `elastic-master-*`, `elastic-data-*` и `app-*` этой зоны. `disable-zones` пока не используется: изоляция — только пустой SG, зона остаётся в балансировщиках, а трафик из неё снимает health-check NLB по нодам. VM остаётся `RUNNING`.
+Два метода:
 
-Restore возвращает сохранённые SG. `enable-zones` не вызывается, так как `disable-zones` не вызывается.
+- `--method sg` (по умолчанию) — `isolate-zone.sh` ставит пустой SG `zone-isolation` на `elastic-master-*`, `elastic-data-*` и `app-*` этой зоны. VM остаётся `RUNNING`, зона остаётся в балансировщиках, а трафик из неё снимает health-check NLB по нодам. `restore-zone.sh` возвращает сохранённые SG. `yc managed-kubernetes node-group update` меняет security group на живой VM, не пересоздавая узел (hot-replace), поэтому отдельно проверять пересоздание не нужно. Применение SG к трём node group зоны идёт параллельно: три `yc node-group update` в фоне, скрипты ждут все три.
+- `--method nlb-disable` — `isolate-zone.sh` ищет id четырёх NLB по `listeners[].address` (`Traefik elastic` 10.0.1.33, `vminsert` 10.0.1.35, `Traefik app` 10.0.1.34, внешний `Traefik app`) и параллельно вызывает `yc load-balancer network-load-balancer disable-zones` с `--duration`, равным `--nlb-hold` (по умолчанию 180 с, округляется вверх до минут). Узлы и поды не меняются: отказ только в доставке трафика через NLB, ноды остаются `Ready`. `restore-zone.sh` параллельно вызывает `enable-zones` для всех id из state; перед вызовом проверяет `disable_zone_statuses` — зона могла вернуться сама по `--duration`, это не сбой восстановления; no-op `enable-zones` на уже включённой зоне тоже не роняет restore.
 
-`yc managed-kubernetes node-group update` меняет security group на живой VM, не пересоздавая узел (hot-replace), поэтому отдельно проверять пересоздание не нужно. Применение SG к трём node group зоны идёт параллельно: три `yc node-group update` в фоне, скрипты ждут все три.
-
-`disable-zones` не используется: изоляция зоны — только пустой SG, а трафик из зоны снимает автоматический health-check NLB по нодам. Если `disable-zones` понадобится вернуть, правило «не чаще раза в 2 минуты» действует на один NLB.
+При ошибке или Ctrl-C на любом шаге `isolate-zone.sh` сам вызывает `restore-zone.sh` и откатывает зону (state сохраняется, только если откат не удался). Правило «не чаще раза в 2 минуты» действует на один NLB; вызовы для разных NLB идут параллельно.
 
 ## Grafana и CloudNativePG
 
@@ -46,7 +45,7 @@ PostgreSQL: CloudNativePG, оператор chart **0.30.0** (оператор 1
 
 ## Аннотации Grafana
 
-Изоляция SG отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group. Теги: `sg`, зона, node group, фаза. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`; новые аннотации — только `sg`, старые `chaos` остаются в истории). Недоступен Grafana API — прогон прерывается. Аннотации хранятся в PostgreSQL, поэтому переживают пересоздание подов Grafana.
+Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; новые аннотации — `sg` или `nlb`, старые `chaos` остаются в истории). Недоступен Grafana API — прогон прерывается. Аннотации хранятся в PostgreSQL, поэтому переживают пересоздание подов Grafana.
 
 ## Требования
 

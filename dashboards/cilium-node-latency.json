@@ -27,7 +27,8 @@
           "matchAny": true,
           "tags": [
             "chaos",
-            "sg"
+            "sg",
+            "nlb"
           ],
           "type": "tags"
         }

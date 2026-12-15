@@ -26,12 +26,14 @@ api "$GRAFANA_URL/api/annotations?from=$FROM_MS&to=$TO_MS&limit=2000" > "$OUT_DI
 jq -r '.[] | [.id, (.time / 1000 | floor), .text, (.tags | join(" "))] | @tsv' \
   "$OUT_DIR/annotations.json" > "$OUT_DIR/annotations.tsv"
 
-# --- классификация: SG-смены ---
-: > "$OUT_DIR/sg.tsv"      # epoch zone ng action phase
+# --- классификация событий: SG-изоляция и NLB disable-zones ---
+: > "$OUT_DIR/events.tsv"      # epoch kind zone scope action phase
 while IFS=$'\t' read -r _id epoch text tags; do
   [ -z "${epoch:-}" ] && continue
+  kind=""
   case " $tags " in
-    *" sg "*) ;;
+    *" sg "*) kind=sg ;;
+    *" nlb "*) kind=nlb ;;
     *) continue ;;
   esac
   phase=""
@@ -40,31 +42,38 @@ while IFS=$'\t' read -r _id epoch text tags; do
     *" end "*)   phase=end ;;
   esac
   [ -z "$phase" ] && continue
-  zone="$(printf '%s\n' $tags | grep -m1 -E '^(ru-central1-)?[ade]$' || true)"
+  zone="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(ru-central1-)?[ade]$' || true)"
   case "$zone" in a|d|e) zone="ru-central1-$zone" ;; esac
   [ -z "$zone" ] && continue
   case " $ZONES " in *" $zone "*) ;; *) continue ;; esac
-  ng="$(printf '%s\n' $tags | grep -m1 -E '^(elastic-master|elastic-data|app)-[ade]$' || true)"
-  [ -z "$ng" ] && continue
   action=isolate
   case "$text" in *restore*) action=restore ;; esac
-  printf '%s\t%s\t%s\t%s\t%s\n' "$epoch" "$zone" "$ng" "$action" "$phase" >> "$OUT_DIR/sg.tsv"
+  if [ "$kind" = sg ]; then
+    scope="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(elastic-master|elastic-data|app)-[ade]$' || true)"
+  else
+    scope="$(printf '%s\n' "$text" | sed -n 's/.*NLB \([A-Za-z0-9_-]*\).*/\1/p' | head -n1)"
+    if [ -z "$scope" ]; then
+      scope="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(enp|nlb|lb)[a-z0-9]+$' || true)"
+    fi
+  fi
+  [ -z "$scope" ] && continue
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$epoch" "$kind" "$zone" "$scope" "$action" "$phase" >> "$OUT_DIR/events.tsv"
 done < "$OUT_DIR/annotations.tsv"
 
-sort -n -k1,1 "$OUT_DIR/sg.tsv" > "$OUT_DIR/sg.sorted"
+sort -n -k1,1 "$OUT_DIR/events.tsv" > "$OUT_DIR/events.sorted"
 
-# --- окна SG: i-й start -> i-й end по (zone,ng,action) ---
+# --- окна событий: i-й start -> i-й end по (kind,zone,scope,action) ---
 awk -F'\t' '
-  $5 == "start" { k = $2 SUBSEP $3 SUBSEP $4; sc[k]++; st[k, sc[k]] = $1 }
-  $5 == "end"   { k = $2 SUBSEP $3 SUBSEP $4; ec[k]++; en[k, ec[k]] = $1 }
+  $6 == "start" { k = $2 SUBSEP $3 SUBSEP $4 SUBSEP $5; sc[k]++; st[k, sc[k]] = $1 }
+  $6 == "end"   { k = $2 SUBSEP $3 SUBSEP $4 SUBSEP $5; ec[k]++; en[k, ec[k]] = $1 }
   END {
     for (k in sc) {
       n = sc[k]; if (ec[k] < n) n = ec[k]
       split(k, b, SUBSEP)
-      for (i = 1; i <= n; i++) printf "%s\t%s\t%s\t%s\t%s\n", b[1], b[2], b[3], st[k, i], en[k, i]
+      for (i = 1; i <= n; i++) printf "%s\t%s\t%s\t%s\t%s\t%s\n", b[1], b[2], b[3], b[4], st[k, i], en[k, i]
     }
   }
-' "$OUT_DIR/sg.sorted" > "$OUT_DIR/sg_windows.tsv"
+' "$OUT_DIR/events.sorted" > "$OUT_DIR/events_windows.tsv"
 
 # --- метрики эффекта (все агрегированы в одну серию) ---
 METRICS="$(cat <<EOF
@@ -163,10 +172,10 @@ run_event() {
   echo "собрано: $name [$kind $zone $scope${action:+ $action}] $(iso "$start") .. $(iso "$end")"
 }
 
-while IFS=$'\t' read -r zone ng action start end; do
+while IFS=$'\t' read -r kind zone scope action start end; do
   [ -z "${zone:-}" ] && continue
-  run_event sg "$zone" "$ng" "$action" "$start" "$end" "sg $zone: $action $ng"
-done < "$OUT_DIR/sg_windows.tsv"
+  run_event "$kind" "$zone" "$scope" "$action" "$start" "$end" "$kind $zone: $action $scope"
+done < "$OUT_DIR/events_windows.tsv"
 
 # --- анализ: pre-окно vs event-окно по каждой метрике ---
 ANALYSIS="$OUT_DIR/analysis.tsv"
