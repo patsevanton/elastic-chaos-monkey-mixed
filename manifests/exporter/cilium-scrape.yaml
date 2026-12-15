@@ -1,3 +1,9 @@
+# Скрейпинг Cilium управляемого кластера Yandex. Состав подов, порты и имена
+# портов задаёт провайдер, поэтому селекторы и порты ниже взяты с фактических
+# Service в kube-system, а не из документации по самостоятельной установке:
+#   cilium-agent    metrics:9090          cilium_* (в т.ч. cilium_node_connectivity_latency_seconds)
+#   cilium-operator metrics:6942          cilium_operator_*
+#   hubble-metrics  hubble-metrics:9091   hubble_* (hubble-relay отдаёт только gRPC :4245, метрик нет)
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
@@ -12,4 +18,36 @@ spec:
       - kube-system
   endpoints:
     - port: metrics
+      interval: 20s
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: cilium-operator
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cilium-operator
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  endpoints:
+    - port: metrics
+      interval: 20s
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: cilium-hubble
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hubble
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  endpoints:
+    - port: hubble-metrics
       interval: 20s
