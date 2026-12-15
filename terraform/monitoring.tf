@@ -1,4 +1,8 @@
 locals {
+  # Values-файлы для helm остаются в корне репозитория: команды helm в README и
+  # AGENTS.md запускаются оттуда, а Terraform-конфигурация живёт в terraform/.
+  values_dir = dirname(path.root)
+
   vmks_values = templatefile("${path.module}/vmks-values.yaml.tftpl", {
     ingress_ip = local.traefik_app_public_ip
   })
@@ -17,25 +21,25 @@ locals {
 
 resource "local_file" "write_vmks_values" {
   content         = local.vmks_values
-  filename        = "${path.module}/vmks-values.yaml"
+  filename        = "${local.values_dir}/vmks-values.yaml"
   file_permission = "0644"
 }
 
 resource "local_file" "write_vmks_elastic_values" {
   content         = local.vmks_elastic_values
-  filename        = "${path.module}/vmks-elastic-values.yaml"
+  filename        = "${local.values_dir}/vmks-elastic-values.yaml"
   file_permission = "0644"
 }
 
 resource "local_file" "write_traefik_elastic_values" {
   content         = local.traefik_elastic_values
-  filename        = "${path.module}/traefik-elastic-values.yaml"
+  filename        = "${local.values_dir}/traefik-elastic-values.yaml"
   file_permission = "0644"
 }
 
 resource "local_file" "write_traefik_app_values" {
   content         = local.traefik_app_values
-  filename        = "${path.module}/traefik-app-values.yaml"
+  filename        = "${local.values_dir}/traefik-app-values.yaml"
   file_permission = "0644"
 }
 

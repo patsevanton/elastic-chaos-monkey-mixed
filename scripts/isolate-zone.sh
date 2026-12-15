@@ -108,7 +108,7 @@ if [ "$METHOD" = "sg" ]; then
   MASTER_SUBNETS="$(subnets_of "$MASTER_JSON")"
   DATA_SUBNETS="$(subnets_of "$DATA_JSON")"
   APP_SUBNETS="$(subnets_of "$APP_JSON")"
-  SG_ID="$(terraform output -raw zone_isolation_sg_id)"
+  SG_ID="$(terraform -chdir=terraform output -raw zone_isolation_sg_id)"
 
   cat > "$STATE_FILE" <<STATE
 METHOD=$METHOD

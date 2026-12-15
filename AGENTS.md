@@ -12,7 +12,7 @@
 - В методе `sg` `yc managed-kubernetes node-group update` меняет security group на живой VM, не пересоздавая узел (hot-replace), поэтому проверять пересоздание отдельным шагом не нужно. Применение SG к трём node group зоны (`elastic-master-*`, `elastic-data-*`, `app-*`) в `isolate-zone.sh`/`restore-zone.sh` идёт параллельно (три `yc node-group update` в фоне), скрипты ждут все три и падают, если хоть один не удался.
 - `disable-zones` — метод `nlb-disable`: выключается зона на всех четырёх NLB трафика стенда (Traefik `elastic`, `vminsert` кластера `app`, Traefik `app`, `traefik-public` кластера `app`), иначе часть трафика продолжит идти. Id NLB ищутся по `listeners[].address` через `yc load-balancer network-load-balancer list`; вызовы `disable-zones`/`enable-zones` для разных NLB идут параллельно, лимит «не чаще раза в 2 минуты» действует на каждый NLB отдельно. При `Rate limit exceeded` скрипты ждут 30 с и повторяют, при конфликте операций на общих target group — 5 с; state хранит `METHOD` и id NLB; `restore-zone.sh` перед `enable-zones` проверяет `disable_zone_statuses` (зона могла вернуться сама по `--duration` — это не сбой восстановления), а no-op `enable-zones` на уже включённой зоне не роняет restore. Аннотации Grafana: тег `sg` для SG, тег `nlb` для NLB; `collect-chaos-report.sh` и `make-chaos-report.sh` различают события по kind (`sg`/`nlb`), метрики у них общие (`effect_metrics`).
 - loadgen `ensureIndex` создаёт индекс `load` (1 primary / 2 replica, константы `indexShards`/`indexReplicas` в `loadgen/main.go`) бесконечным retry до готовности ES; при `resource_already_exists_exception` логирует в stderr и доводит реплики через `_settings`. После старта подов обязательно проверить логи (`kubectl --context app -n load logs -l app=loadgen`): при регулярных `ensureIndex: … retry` разобраться, почему ES/индекс недоступен, и не игнорировать.
-- Размещение стенда (внутренние факты, в README не дублируются): три зоны `ru-central1-a`/`d`/`e`; `elastic` — 3 master (по одной в зоне) + 6 data (по две в зоне), `app` — 3 worker (по одной в зоне). Ноды k8s preemptible и без публичного IP; исключение — API master обоих кластеров: внешний endpoint (`public_ip = true` в `k8s.tf`/`k8s-app.tf`), осознанное решение для доступа с ноутбука, не нарушение правила.
+- Размещение стенда (внутренние факты, в README не дублируются): три зоны `ru-central1-a`/`d`/`e`; `elastic` — 3 master (по одной в зоне) + 6 data (по две в зоне), `app` — 3 worker (по одной в зоне). Ноды k8s preemptible и без публичного IP; исключение — API master обоих кластеров: внешний endpoint (`public_ip = true` в `terraform/k8s.tf`/`terraform/k8s-app.tf`), осознанное решение для доступа с ноутбука, не нарушение правила.
 - Стандартные Prometheus CRD (`monitoring.coreos.com/v1`) ставятся чартом `prometheus-community/prometheus-operator-crds` (33.0.2) в оба контекста **до** чартов, которые рендерят `ServiceMonitor` (Traefik, goldpinger, prometheus-elasticsearch-exporter). Сам prometheus-operator не ставится: `ServiceMonitor` собирает конвертер VM-оператора (в `victoria-metrics-k8s-stack` `victoria-metrics-operator.operator.disable_prometheus_converter: false`), преобразуя их в `VMServiceScrape`.
 - Манифесты проверяются без кластера: `./scripts/validate-manifests.sh` — тот же набор, что CI гоняет на каждый pull request (`.github/workflows/checks.yml`). `kubeconform -strict` проверяет `manifests/` и рендер `helm template loadgen/chart` по схемам Kubernetes 1.35 и CRD-схемам из `datreeio/CRDs-catalog`, затем `yamllint` (`.yamllint`) проверяет стиль. Нужны `helm`, `kubeconform` 0.8.0, `yamllint` 1.37.1 и сеть; кластер не нужен. Ресурс без схемы в каталоге уходит в `skipped` — гейт стоит на `invalid = 0`. `loadgen/chart/templates/deploy.yaml` — Go-шаблон: его покрывает kubeconform по рендеру, yamllint смотрит только `Chart.yaml`, `values.yaml` и `manifests/`.
 
@@ -20,18 +20,18 @@
 
 Требования: `yc` CLI, Terraform ≥ 1.3, `kubectl`, Helm ≥ 3, `jq`, `curl`, `envsubst`.
 
-1. **Terraform.** Стенд может быть собран или не собран: `terraform apply` идемпотентен.
+1. **Terraform.** Конфигурация лежит в [`terraform/`](terraform), команды запускаются из корня репозитория с `-chdir=terraform`. Стенд может быть собран или не собран: `terraform apply` идемпотентен.
 
    ```bash
    export TF_VAR_folder_id=<folder id>
-   terraform init && terraform apply
+   terraform -chdir=terraform init && terraform -chdir=terraform apply
    ```
 
 2. **kubeconfig.** После `destroy`/`apply` контексты всегда перезаписывать — старые endpoint'ы мертвы.
 
    ```bash
-   eval "$(terraform output -raw elastic_credentials_command)"
-   eval "$(terraform output -raw app_credentials_command)"
+   eval "$(terraform -chdir=terraform output -raw elastic_credentials_command)"
+   eval "$(terraform -chdir=terraform output -raw app_credentials_command)"
    ```
 
 3. **Helm-репозитории.** Traefik и vmks тянутся по OCI, `helm repo add` им не нужен.
@@ -98,7 +98,7 @@
 - Индекс: `kubectl --context elastic -n elastic exec elastic-es-master-a-0 -- curl -s 'localhost:9200/load/_settings?pretty'` — 1 primary / 2 replica.
 - loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
 - vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: vmks-critical`.
-- Коннект до публичных IP из `terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
+- Коннект до публичных IP из `terraform -chdir=terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
 
 # Установка Prometheus CRD
 
@@ -140,7 +140,7 @@ helm --kube-context elastic upgrade --install vmks \
 Traefik и goldpinger отдают `ServiceMonitor` через свои values (`metrics.prometheus.serviceMonitor.enabled`, `serviceMonitor.enabled`) — отдельные манифесты скрейпа не нужны. После `helm` в контексте `app` — internal NLB на `vminsert`:
 
 ```bash
-NLB_SUBNET_ID="$(terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml \
+NLB_SUBNET_ID="$(terraform -chdir=terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml \
   | kubectl --context app apply -f -
 ```
 
