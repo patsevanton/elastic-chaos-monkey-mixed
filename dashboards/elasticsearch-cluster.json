@@ -288,12 +288,12 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(rate(elasticsearch_indices_search_query_time_seconds{cluster=\"elastic\"}[5m]))",
+              "expr": "sum(rate(elasticsearch_indices_search_query_time_seconds{cluster_name=\"elastic\"}[5m]))",
               "legendFormat": "query"
             },
             {
               "refId": "B",
-              "expr": "sum(rate(elasticsearch_indices_search_fetch_time_seconds{cluster=\"elastic\"}[5m]))",
+              "expr": "sum(rate(elasticsearch_indices_search_fetch_time_seconds{cluster_name=\"elastic\"}[5m]))",
               "legendFormat": "fetch"
             }
           ],
@@ -339,12 +339,12 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "1000 * sum(rate(elasticsearch_indices_search_query_time_seconds{cluster=\"elastic\"}[5m])) / clamp_min(sum(rate(elasticsearch_indices_search_query_total{cluster=\"elastic\"}[5m])), 1e-6)",
+              "expr": "1000 * sum(rate(elasticsearch_indices_search_query_time_seconds{cluster_name=\"elastic\"}[5m])) / clamp_min(sum(rate(elasticsearch_indices_search_query_total{cluster_name=\"elastic\"}[5m])), 1e-6)",
               "legendFormat": "query ms/op"
             },
             {
               "refId": "B",
-              "expr": "1000 * sum(rate(elasticsearch_indices_search_fetch_time_seconds{cluster=\"elastic\"}[5m])) / clamp_min(sum(rate(elasticsearch_indices_search_fetch_total{cluster=\"elastic\"}[5m])), 1e-6)",
+              "expr": "1000 * sum(rate(elasticsearch_indices_search_fetch_time_seconds{cluster_name=\"elastic\"}[5m])) / clamp_min(sum(rate(elasticsearch_indices_search_fetch_total{cluster_name=\"elastic\"}[5m])), 1e-6)",
               "legendFormat": "fetch ms/op"
             }
           ],
@@ -390,7 +390,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "1000 * sum(rate(elasticsearch_indices_indexing_index_time_seconds_total{cluster=\"elastic\"}[5m])) / clamp_min(sum(rate(elasticsearch_indices_indexing_index_total{cluster=\"elastic\"}[5m])), 1e-6)",
+              "expr": "1000 * sum(rate(elasticsearch_indices_indexing_index_time_seconds_total{cluster_name=\"elastic\"}[5m])) / clamp_min(sum(rate(elasticsearch_indices_indexing_index_total{cluster_name=\"elastic\"}[5m])), 1e-6)",
               "legendFormat": "indexing ms/op"
             }
           ],
@@ -449,12 +449,12 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(rate(elasticsearch_indices_search_query_total{cluster=\"elastic\"}[5m]))",
+              "expr": "sum(rate(elasticsearch_indices_search_query_total{cluster_name=\"elastic\"}[5m]))",
               "legendFormat": "query"
             },
             {
               "refId": "B",
-              "expr": "sum(rate(elasticsearch_indices_search_fetch_total{cluster=\"elastic\"}[5m]))",
+              "expr": "sum(rate(elasticsearch_indices_search_fetch_total{cluster_name=\"elastic\"}[5m]))",
               "legendFormat": "fetch"
             }
           ],
@@ -500,7 +500,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(rate(elasticsearch_indices_indexing_index_total{cluster=\"elastic\"}[5m]))"
+              "expr": "sum(rate(elasticsearch_indices_indexing_index_total{cluster_name=\"elastic\"}[5m]))"
             }
           ],
           "gridPos": {
@@ -545,17 +545,17 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(elasticsearch_cluster_health_unassigned_shards{cluster=\"elastic\"})",
+              "expr": "sum(elasticsearch_cluster_health_unassigned_shards{cluster_name=\"elastic\"})",
               "legendFormat": "unassigned"
             },
             {
               "refId": "B",
-              "expr": "sum(elasticsearch_cluster_health_initializing_shards{cluster=\"elastic\"})",
+              "expr": "sum(elasticsearch_cluster_health_initializing_shards{cluster_name=\"elastic\"})",
               "legendFormat": "initializing"
             },
             {
               "refId": "C",
-              "expr": "sum(elasticsearch_cluster_health_relocating_shards{cluster=\"elastic\"})",
+              "expr": "sum(elasticsearch_cluster_health_relocating_shards{cluster_name=\"elastic\"})",
               "legendFormat": "relocating"
             }
           ],
@@ -614,7 +614,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (type) (rate(elasticsearch_thread_pool_rejected_count{cluster=\"elastic\"}[5m]) > 0)"
+              "expr": "sum by (type) (rate(elasticsearch_thread_pool_rejected_count{cluster_name=\"elastic\"}[5m]) > 0)"
             }
           ],
           "gridPos": {
@@ -659,7 +659,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum by (type) (elasticsearch_thread_pool_queue_count{cluster=\"elastic\", type=~\"search|write|index\"})"
+              "expr": "sum by (type) (elasticsearch_thread_pool_queue_count{cluster_name=\"elastic\", type=~\"search|write|index\"})"
             }
           ],
           "gridPos": {
@@ -704,7 +704,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(elasticsearch_cluster_health_number_of_pending_tasks{cluster=\"elastic\"})"
+              "expr": "sum(elasticsearch_cluster_health_number_of_pending_tasks{cluster_name=\"elastic\"})"
             }
           ],
           "gridPos": {
@@ -763,7 +763,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(elasticsearch_cluster_health_status{cluster=\"elastic\", color=\"green\"})"
+              "expr": "sum(elasticsearch_cluster_health_status{cluster_name=\"elastic\", color=\"green\"})"
             }
           ],
           "gridPos": {
@@ -809,7 +809,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(elasticsearch_cluster_health_unassigned_shards{cluster=\"elastic\"})"
+              "expr": "sum(elasticsearch_cluster_health_unassigned_shards{cluster_name=\"elastic\"})"
             }
           ],
           "gridPos": {
@@ -855,7 +855,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(elasticsearch_cluster_health_initializing_shards{cluster=\"elastic\"})"
+              "expr": "sum(elasticsearch_cluster_health_initializing_shards{cluster_name=\"elastic\"})"
             }
           ],
           "gridPos": {
@@ -901,7 +901,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(max by (name) (elasticsearch_indices_docs_primary{cluster=\"elastic\", name=~\"elastic-es-data-.*\"}))"
+              "expr": "sum(max by (name) (elasticsearch_indices_docs_primary{cluster_name=\"elastic\", name=~\"elastic-es-data-.*\"}))"
             }
           ],
           "gridPos": {
@@ -947,7 +947,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(max by (name) (elasticsearch_indices_docs_total{cluster=\"elastic\", name=~\"elastic-es-data-.*\"}))"
+              "expr": "sum(max by (name) (elasticsearch_indices_docs_total{cluster_name=\"elastic\", name=~\"elastic-es-data-.*\"}))"
             }
           ],
           "gridPos": {
@@ -1006,12 +1006,12 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "max(elasticsearch_cluster_health_status{cluster=\"elastic\",color=\"red\"})",
+              "expr": "max(elasticsearch_cluster_health_status{cluster_name=\"elastic\",color=\"red\"})",
               "legendFormat": "red"
             },
             {
               "refId": "B",
-              "expr": "max(elasticsearch_cluster_health_status{cluster=\"elastic\",color=\"yellow\"})",
+              "expr": "max(elasticsearch_cluster_health_status{cluster_name=\"elastic\",color=\"yellow\"})",
               "legendFormat": "yellow"
             }
           ],
@@ -1058,7 +1058,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(elasticsearch_cluster_health_number_of_nodes{cluster=\"elastic\"})"
+              "expr": "sum(elasticsearch_cluster_health_number_of_nodes{cluster_name=\"elastic\"})"
             }
           ],
           "gridPos": {
