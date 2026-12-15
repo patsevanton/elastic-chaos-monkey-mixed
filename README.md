@@ -101,8 +101,8 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 
 Кратко порядок такой:
 
-1. `export TF_VAR_folder_id=<folder id>`, затем `terraform init && terraform apply`. Apply идемпотентен: собранный стенд — `No changes`, несобранный — создаётся.
-2. Получить kubeconfig обоих кластеров из `terraform output` (команды `*_credentials_command`).
+1. `export TF_VAR_folder_id=<folder id>`, затем `terraform -chdir=terraform init && terraform -chdir=terraform apply`. Apply идемпотентен: собранный стенд — `No changes`, несобранный — создаётся. Конфигурация Terraform лежит в [`terraform/`](terraform), helm-команды и скрипты запускаются из корня репозитория.
+2. Получить kubeconfig обоих кластеров из `terraform -chdir=terraform output` (команды `*_credentials_command`).
 3. Поднять Traefik, VictoriaMetrics (+ CNPG для Grafana), ECK, goldpinger и loadgen.
 4. Прогнать проверку security group для каждой изолируемой группы узлов.
 5. Запустить [`./scripts/chaos-run.sh`](scripts/chaos-run.sh) (по умолчанию `--method sg`; лёгкий режим — `./scripts/chaos-run.sh --method nlb-disable`).

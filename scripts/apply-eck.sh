@@ -2,8 +2,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-INGRESS_IP="$(terraform output -raw traefik_elastic_ip)"
-PUBLIC_IP="$(terraform output -raw traefik_elastic_public_ip)"
+INGRESS_IP="$(terraform -chdir=terraform output -raw traefik_elastic_ip)"
+PUBLIC_IP="$(terraform -chdir=terraform output -raw traefik_elastic_public_ip)"
 kubectl --context elastic create namespace elastic --dry-run=client -o yaml | kubectl --context elastic apply -f -
 kubectl --context elastic apply -f "$ROOT/manifests/eck/priorityclass.yaml"
 kubectl --context elastic apply -f "$ROOT/manifests/eck/elasticsearch.yaml"

@@ -1,6 +1,6 @@
 # Развёртывание инфраструктуры: Terraform
 
-Два Yandex Managed Kubernetes 1.35 в одной VPC. `elastic`: шесть node group, master 2 vCPU / 4 ГБ (по одной ноде в зоне) и data 4 vCPU / 16 ГБ (по две ноды в зоне) в `ru-central1-a`/`d`/`e`. `app`: три node group 4 vCPU / 16 ГБ, по одной в тех же зонах. Ноды preemptible, без публичного IP. Загрузочные диски — HDD, кроме зоны `e`: квота `compute.hddDisks.size.ru-central1-e` — 20 ГиБ на всю зону, поэтому ноды зоны `e` на SSD с загрузочным диском 32 ГиБ, PVC Elasticsearch в `e` — `yc-network-ssd`, PVC vmstorage — `yc-network-ssd` во всех зонах (30 ГиБ HDD не влезает в квоту `e`). Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `k8s.tf`/`k8s-app.tf`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — один NAT Gateway. Публичные IP только у внешних NLB Traefik. Между кластерами — internal NLB Traefik.
+Два Yandex Managed Kubernetes 1.35 в одной VPC. `elastic`: шесть node group, master 2 vCPU / 4 ГБ (по одной ноде в зоне) и data 4 vCPU / 16 ГБ (по две ноды в зоне) в `ru-central1-a`/`d`/`e`. `app`: три node group 4 vCPU / 16 ГБ, по одной в тех же зонах. Ноды preemptible, без публичного IP. Загрузочные диски — HDD, кроме зоны `e`: квота `compute.hddDisks.size.ru-central1-e` — 20 ГиБ на всю зону, поэтому ноды зоны `e` на SSD с загрузочным диском 32 ГиБ, PVC Elasticsearch в `e` — `yc-network-ssd`, PVC vmstorage — `yc-network-ssd` во всех зонах (30 ГиБ HDD не влезает в квоту `e`). Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `terraform/k8s.tf`/`terraform/k8s-app.tf`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — один NAT Gateway. Публичные IP только у внешних NLB Traefik. Между кластерами — internal NLB Traefik.
 
 Service account: `elastic-chaos-monkey`.
 
@@ -41,20 +41,20 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 
 ## Установка стенда с нуля
 
-
+Конфигурация Terraform лежит в `terraform/`, поэтому команды запускаются с `-chdir=terraform` из корня репозитория. Сгенерированные из `*.yaml.tftpl` values-файлы (`vmks-values.yaml`, `traefik-elastic-values.yaml`, …) пишутся в корень репозитория: оттуда их читают helm-команды.
 
 1. **Terraform.** Стенд может быть собран или не собран: `terraform apply` идемпотентен.
 
    ```bash
    export TF_VAR_folder_id=<folder id>
-   terraform init && terraform apply
+   terraform -chdir=terraform init && terraform -chdir=terraform apply
    ```
 
 2. **kubeconfig.** После `destroy`/`apply` контексты всегда перезаписывать — прежние endpoint'ы перестают работать.
 
    ```bash
-   eval "$(terraform output -raw elastic_credentials_command)"
-   eval "$(terraform output -raw app_credentials_command)"
+   eval "$(terraform -chdir=terraform output -raw elastic_credentials_command)"
+   eval "$(terraform -chdir=terraform output -raw app_credentials_command)"
    ```
 
 3. **Helm-репозитории.** Traefik и vmks тянутся по OCI, `helm repo add` им не нужен.
@@ -133,7 +133,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 - Индекс: `kubectl --context elastic -n elastic exec elastic-es-master-a-0 -- curl -s 'localhost:9200/load/_settings?pretty'` — 1 primary / 2 replica.
 - loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
 - vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: vmks-critical`.
-- Коннект до публичных IP из `terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
+- Коннект до публичных IP из `terraform -chdir=terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
 
 ## Установка VictoriaMetrics
 
@@ -162,7 +162,7 @@ helm --kube-context elastic upgrade --install vmks \
 Traefik и goldpinger отдают `ServiceMonitor` через свои values (`metrics.prometheus.serviceMonitor.enabled`, `serviceMonitor.enabled`) — отдельные манифесты скрейпа не нужны. После `helm` в контексте `app` — internal NLB на `vminsert`:
 
 ```bash
-NLB_SUBNET_ID="$(terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml \
+NLB_SUBNET_ID="$(terraform -chdir=terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml \
   | kubectl --context app apply -f -
 ```
 
