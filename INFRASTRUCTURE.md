@@ -22,7 +22,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 
 Оба кластера, namespace `vmks`, chart **0.100.2**. `app`: Grafana 1 реплика, снаружи через публичный NLB Traefik, VMCluster RF=3, vmstorage 30 ГиБ (SSD). `elastic`: тот же chart без Grafana — CRD оператора для `VMAgent`. Control-plane scrape и recording-правила выключены в обоих. `vminsert` публикуется Service `vminsert-nlb` на `10.0.1.35:8480`. vmagent кластера `elastic` пишет туда remote write, не в vmagent `app`.
 
-Стандартные Prometheus CRD (`monitoring.coreos.com/v1`) ставит чарт `prometheus-community/prometheus-operator-crds` **33.0.2** в оба кластера (namespace `monitoring`) — до чартов, которые рендерят `ServiceMonitor` (Traefik, goldpinger, prometheus-elasticsearch-exporter). Сам prometheus-operator не ставится: `ServiceMonitor` собирает конвертер VM-оператора. Метрики Elasticsearch отдаёт helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** в кластере `elastic` (3 реплики, `serviceMonitor.enabled: true`).
+Стандартные Prometheus CRD (`monitoring.coreos.com/v1`) ставит чарт `prometheus-community/prometheus-operator-crds` **34.0.0** в оба кластера (namespace `monitoring`) — до чартов, которые рендерят `ServiceMonitor` (Traefik, goldpinger, prometheus-elasticsearch-exporter). Сам prometheus-operator не ставится: `ServiceMonitor` собирает конвертер VM-оператора. Метрики Elasticsearch отдаёт helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** в кластере `elastic` (3 реплики, `serviceMonitor.enabled: true`).
 
 ## Изоляция зоны
 
@@ -72,11 +72,11 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
    helm --kube-context app upgrade --install prometheus-operator-crds \
        prometheus-community/prometheus-operator-crds \
        --namespace monitoring --create-namespace \
-       --wait --version 33.0.2 --timeout 5m
+       --wait --version 34.0.0 --timeout 5m
    helm --kube-context elastic upgrade --install prometheus-operator-crds \
        prometheus-community/prometheus-operator-crds \
        --namespace monitoring --create-namespace \
-       --wait --version 33.0.2 --timeout 5m
+       --wait --version 34.0.0 --timeout 5m
    ```
 
 5. **Traefik 43.3.0** в оба контекста: `-f traefik-elastic-values.yaml` в `elastic`, `-f traefik-app-values.yaml` в `app`. `ServiceMonitor` включён в values, отдельный манифест скрейпа не нужен.
