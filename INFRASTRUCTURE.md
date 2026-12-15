@@ -35,30 +35,145 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 
 При ошибке или Ctrl-C на любом шаге `isolate-zone.sh` сам вызывает `restore-zone.sh` и откатывает зону (state сохраняется, только если откат не удался). Правило «не чаще раза в 2 минуты» действует на один NLB; вызовы для разных NLB идут параллельно.
 
-## Grafana и CloudNativePG
-
-Grafana на кластере `app` — 3 реплики с `required` podAntiAffinity по `topology.kubernetes.io/zone` (жёстко по одной на зону `a`/`d`/`e`): гибель ноды зоны оставляет под Grafana `Pending` до восстановления ноды. Состояние (аннотации, пользователи, сессии) вынесено из SQLite в общий PostgreSQL — PVC у Grafana нет.
-
-PostgreSQL: CloudNativePG, оператор chart **0.30.0** (оператор 1.31.0) в namespace `cnpg-system`, 2 реплики с anti-affinity по зонам. Кластер `pg-grafana` в namespace `vmks`: 3 инстанса PG **17.5-22**, `topologyKey` по зоне, PVC 10 ГиБ `yc-network-hdd` (10 ГиБ влезает в квоту HDD зоны `e`), образ `ghcr.io/cloudnative-pg/postgresql:17.5-22-bookworm`. Синхронная репликация `method: any`, `number: 1`, `dataDurability: preferred`. Без бэкапов. Границу кластера не расширяет, в chaos-сценарии не входит.
-
-Подключение Grafana: `pg-grafana-rw.vmks.svc.cluster.local:5432`, БД `grafana`, пользователь `app`, пароль из секрета `pg-grafana-app`. Установка — `./scripts/apply-cnpg.sh` (идемпотентно).
-
 ## Аннотации Grafana
 
-Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; новые аннотации — `sg` или `nlb`, старые `chaos` остаются в истории). Недоступен Grafana API — прогон прерывается. Аннотации хранятся в PostgreSQL, поэтому переживают пересоздание подов Grafana.
+Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; новые аннотации — `sg` или `nlb`, старые `chaos` остаются в истории). 
 
-## Требования
+## Установка стенда с нуля
 
-- yc CLI, Terraform >= 1.3, kubectl, Helm >= 3, `jq`, `curl`, `envsubst`
 
-## Запуск
+
+1. **Terraform.** Стенд может быть собран или не собран: `terraform apply` идемпотентен.
+
+   ```bash
+   export TF_VAR_folder_id=<folder id>
+   terraform init && terraform apply
+   ```
+
+2. **kubeconfig.** После `destroy`/`apply` контексты всегда перезаписывать — старые endpoint'ы мертвы.
+
+   ```bash
+   eval "$(terraform output -raw elastic_credentials_command)"
+   eval "$(terraform output -raw app_credentials_command)"
+   ```
+
+3. **Helm-репозитории.** Traefik и vmks тянутся по OCI, `helm repo add` им не нужен.
+
+   ```bash
+   helm repo add elastic https://helm.elastic.co
+   helm repo add goldpinger https://bloomberg.github.io/goldpinger
+   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+   helm repo update
+   ```
+
+4. **Prometheus CRD.** Ставится **до** Traefik, goldpinger, exporter и vmks: их чарты рендерят `ServiceMonitor` (Traefik 43.3.0 на чистом кластере без CRD падает с `You have to deploy monitoring.coreos.com/v1 first`).
+
+   ```bash
+   helm --kube-context app upgrade --install prometheus-operator-crds \
+       prometheus-community/prometheus-operator-crds \
+       --namespace monitoring --create-namespace \
+       --wait --version 33.0.2 --timeout 5m
+   helm --kube-context elastic upgrade --install prometheus-operator-crds \
+       prometheus-community/prometheus-operator-crds \
+       --namespace monitoring --create-namespace \
+       --wait --version 33.0.2 --timeout 5m
+   ```
+
+5. **Traefik 43.3.0** в оба контекста: `-f traefik-elastic-values.yaml` в `elastic`, `-f traefik-app-values.yaml` в `app`. `ServiceMonitor` включён в values, отдельный манифест скрейпа не нужен.
+
+   ```bash
+   helm --kube-context elastic upgrade --install traefik oci://ghcr.io/traefik/helm/traefik \
+     --namespace traefik --create-namespace --version 43.3.0 \
+     -f traefik-elastic-values.yaml
+   helm --kube-context app upgrade --install traefik oci://ghcr.io/traefik/helm/traefik \
+     --namespace traefik --create-namespace --version 43.3.0 \
+     -f traefik-app-values.yaml
+   ```
+
+6. **PriorityClass для vmks.** Компонентам мониторинга нужен класс `vmks-critical` (value 1000000) — выше Elasticsearch (`high`, 4000) и нагрузки loadgen (0), чтобы мониторинг не вытеснялся при давлении. Класс создаётся в контексте `app` отдельной командой **до** `helm` vmks, иначе поды vmks останутся `Pending`. Класс `high` для Elasticsearch применяет `./scripts/apply-eck.sh` в контексте `elastic`.
+
+   ```bash
+   kubectl --context app apply -f manifests/vmks/priorityclass.yaml
+   ```
+
+7. **VictoriaMetrics** — раздел «Установка VictoriaMetrics» ниже: сначала namespace `vmks` и `./scripts/apply-cnpg.sh` в `app`, затем `helm`, затем internal NLB `vminsert`.
+8. **ECK 3.6.0** в `elastic`: оператор, затем манифесты ECK и Kibana. `apply-eck.sh` можно применять повторно — при неизменных `nodeSets` это no-op.
+
+   ```bash
+   helm --kube-context elastic upgrade --install elastic-operator elastic/eck-operator \
+     --namespace elastic-system --create-namespace --version 3.6.0 --set replicaCount=3
+   ./scripts/apply-eck.sh
+   ```
+
+9. **prometheus-elasticsearch-exporter 8.3.0** — раздел «Установка prometheus-elasticsearch-exporter» ниже.
+10. **goldpinger 1.2.0** в оба контекста (образ `bloomberg/goldpinger:3.11.5`), затем `manifests/exporter/cilium-scrape.yaml` в оба контекста. `ServiceMonitor` goldpinger включён в values.
+
+    ```bash
+    helm --kube-context app upgrade --install goldpinger goldpinger/goldpinger \
+      --namespace goldpinger --create-namespace \
+      --version 1.2.0 -f goldpinger-values.yaml
+    helm --kube-context elastic upgrade --install goldpinger goldpinger/goldpinger \
+      --namespace goldpinger --create-namespace \
+      --version 1.2.0 -f goldpinger-values.yaml
+    kubectl --context app apply -f manifests/exporter/cilium-scrape.yaml
+    kubectl --context elastic apply -f manifests/exporter/cilium-scrape.yaml
+    ```
+
+11. **loadgen** в `app`: образ `ghcr.io/patsevanton/elastic-chaos-monkey-mixed`, тег в `loadgen/chart/values.yaml`, собирается workflow `.github/workflows/docker.yml`.
+
+    ```bash
+    helm --kube-context app upgrade --install loadgen loadgen/chart \
+      --namespace load --create-namespace
+    ```
+
+### Проверка после установки
+
+- Поды обоих кластеров: нет вне `Running`/`Completed`.
+- ES: `kubectl --context elastic -n elastic get elasticsearch elastic` — `HEALTH green`, 9 нод; Kibana — green.
+- Индекс: `kubectl --context elastic -n elastic exec elastic-es-master-a-0 -- curl -s 'localhost:9200/load/_settings?pretty'` — 1 primary / 2 replica.
+- loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
+- vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: vmks-critical`.
+- Коннект до публичных IP из `terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
+
+## Установка VictoriaMetrics
+
+Оба контекста, namespace `vmks`, chart 0.100.2. `app` — полный стек и Grafana (`vmks-values.yaml`). `elastic` — тот же chart без Grafana (`vmks-elastic-values.yaml`): CRD оператора для `VMAgent` и `VMServiceScrape`.
+
+Перед `helm` в контексте `app` создать namespace и поднять CNPG (Grafana хранит состояние в его PostgreSQL — до `helm` должны существовать оператор, кластер `pg-grafana` и секрет `pg-grafana-app`):
 
 ```bash
-export TF_VAR_folder_id=<folder id>
-terraform init
-terraform apply
-eval "$(terraform output -raw elastic_credentials_command)"
-eval "$(terraform output -raw app_credentials_command)"
+kubectl --context app create namespace vmks --dry-run=client -o yaml | kubectl --context app apply -f -
+./scripts/apply-cnpg.sh
 ```
 
-Мастер Managed K8s обновляется только на один минор за раз, поэтому переход 1.33 → 1.35 — это два `terraform apply`: сначала `version` в `k8s.tf`/`k8s-app.tf` меняется на `1.34` (мастер и node group), затем на `1.35`. Группа узлов не может быть новее мастера. Стенд одноразовый: если промежуточная версия уже закрыта в канале `STABLE`, быстрее пересоздать кластеры.
+```bash
+helm --kube-context app upgrade --install vmks \
+    oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack \
+    --namespace vmks --create-namespace \
+    --wait --version 0.100.2 --timeout 15m \
+    -f vmks-values.yaml
+helm --kube-context elastic upgrade --install vmks \
+    oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack \
+    --namespace vmks --create-namespace \
+    --wait --version 0.100.2 --timeout 15m \
+    -f vmks-elastic-values.yaml
+```
+
+Traefik и goldpinger отдают `ServiceMonitor` через свои values (`metrics.prometheus.serviceMonitor.enabled`, `serviceMonitor.enabled`) — отдельные манифесты скрейпа не нужны. После `helm` в контексте `app` — internal NLB на `vminsert`:
+
+```bash
+NLB_SUBNET_ID="$(terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml \
+  | kubectl --context app apply -f -
+```
+
+## Установка prometheus-elasticsearch-exporter
+
+В контексте `elastic` (ES живёт там), helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** с `-f elasticsearch-exporter-values.yaml`: 3 реплики с spread по зонам, `es.uri` на `elastic-es-http.elastic.svc:9200`, `serviceMonitor.enabled: true`. Deployment в манифестах больше нет.
+
+```bash
+helm --kube-context elastic upgrade --install elasticsearch-exporter \
+    prometheus-community/prometheus-elasticsearch-exporter \
+    --namespace elastic \
+    --wait --version 8.3.0 --timeout 5m \
+    -f elasticsearch-exporter-values.yaml
+```
