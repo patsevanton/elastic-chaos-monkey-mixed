@@ -75,6 +75,10 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 
 Мониторинг не должен падать раньше продукта, поэтому все компоненты vmks в `app` (Grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter, оператор) запускаются с `priorityClassName: vmks-critical`. Класс выше `high` у Elasticsearch и приоритета по умолчанию у loadgen, поэтому мониторинг вытесняется последним. Манифест — `manifests/vmks/priorityclass.yaml`, применяется в контекст `app` до `helm` vmks.
 
+Из Cilium скрейпятся три таргета — `manifests/exporter/cilium-scrape.yaml`: `cilium-agent` (`:9090`, метрики `cilium_*`, включая latency между узлами), `cilium-operator` (`:6942`, `cilium_operator_*`) и `hubble` (`:9091`, `hubble_*`). У `hubble-relay` только gRPC `:4245`, метрик он не отдаёт. Панелей под `cilium_operator_*` и `hubble_*` пока нет, метрики смотрятся через Explore.
+
+Кластер в метриках обозначает один label — `cluster_name` (`app`/`elastic` из `externalLabels` vmagent). Свой label `cluster` у `elasticsearch_*` метрик (имя ES-кластера) снимается на скрейпе в [`elasticsearch-exporter-values.yaml`](elasticsearch-exporter-values.yaml): у него был второй смысл, а до первого ответа ES экспортёр писал туда `unknown_cluster`.
+
 ### Что и как ломается
 
 Ломается только зона `ru-central1-a`. Основной метод — **сетевая изоляция зоны** (`--method sg`, используется по умолчанию): на все группы узлов этой зоны вешается пустая security group. Нода остаётся `RUNNING`, но перестаёт говорить с внешним миром и выпадает из балансировщиков: трафик из неё снимает автоматический health-check NLB по нодам.
@@ -138,5 +142,3 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 ### Что вне рамок
 
 - Состав полей документа (сейчас `id`, `ts`, `zone`, `body`) — временный, 2 КБ.
-- Скрейпинг `cilium-operator` и `hubble` не настроен (дашборд работает и без него).
-- В метриках есть перегруженный label `cluster` — см. [TODO.md](TODO.md).

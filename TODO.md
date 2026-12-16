@@ -1,4 +1,8 @@
 # TODO
 
-- Настроить скрейпинг `cilium-operator` (:6942) и при желании `hubble-relay`/`hubble-metrics` — в `manifests/exporter/cilium-scrape.yaml` скрейпится только `cilium-agent` (:9090). Дашборд "Cilium Node Connectivity Latency" питается от `cilium_node_connectivity_latency_seconds`, которую отдаёт именно `cilium-agent`, поэтому без operator/hubble дашборд работает.
-- Разобраться с label `cluster` (значение `elastic`, `unknown_cluster` в TSDB) — семантика `cluster` перегружена: у `elasticsearch_*`-метрик это имя ES-кластера, а не k8s. Для k8s есть `cluster_name`, но в VictoriaMetrics присутствует и `cluster` (`elasticsearch-cluster.json` дашборд фильтрует по `cluster="elastic"` = ES-кластер). Решить, чистить ли `cluster` и как.
+Открытых задач нет. Скрейпинг `cilium-agent`, `cilium-operator` и `hubble` настроен
+(`manifests/exporter/cilium-scrape.yaml`, issue #28), label `cluster` у
+`elasticsearch_*` метрик снят на скрейпе — смысл «кластер» остался один,
+`cluster_name` (issue #29). Как обновлять CRD оператора VictoriaMetrics —
+в [INFRASTRUCTURE.md](INFRASTRUCTURE.md), раздел «Обновление CRD оператора
+VictoriaMetrics» (issue #22).

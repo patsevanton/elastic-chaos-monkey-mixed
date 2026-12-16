@@ -32,3 +32,10 @@ resources:
 serviceMonitor:
   enabled: true
   interval: 20s
+  # labeldrop: у elasticsearch_* метрик есть свой label cluster — имя ES-кластера
+  # (до первого успешного запроса GET / экспортёр пишет unknown_cluster). Смысл
+  # «кластер» у нас один — cluster_name от externalLabels vmagent, поэтому label
+  # cluster снимается на скрейпе и в TSDB не попадает (issue #29, вариант B).
+  metricRelabelings:
+    - action: labeldrop
+      regex: cluster

@@ -106,7 +106,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
    ```
 
 9. **prometheus-elasticsearch-exporter 8.3.0** — раздел «Установка prometheus-elasticsearch-exporter» ниже.
-10. **goldpinger 1.2.0** в оба контекста (образ `bloomberg/goldpinger:3.11.5`), затем `manifests/exporter/cilium-scrape.yaml` в оба контекста. `ServiceMonitor` goldpinger включён в values.
+10. **goldpinger 1.2.0** в оба контекста (образ `bloomberg/goldpinger:3.11.5`), затем `manifests/exporter/cilium-scrape.yaml` в оба контекста — три `VMServiceScrape`: `cilium-agent`, `cilium-operator`, `cilium-hubble`. `ServiceMonitor` goldpinger включён в values.
 
     ```bash
     helm --kube-context app upgrade --install goldpinger goldpinger/goldpinger \
@@ -123,8 +123,10 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 
     ```bash
     helm --kube-context app upgrade --install loadgen loadgen/chart \
-      --namespace load --create-namespace
+      --namespace load
     ```
+
+    `--create-namespace` здесь не подходит: чарт сам содержит ресурс `Namespace` (`loadgen/chart/templates/deploy.yaml`), helm создаёт namespace раньше и установка падает с `namespaces "load" already exists`.
 
 ### Проверка после установки
 
@@ -165,6 +167,30 @@ Traefik и goldpinger отдают `ServiceMonitor` через свои values (
 NLB_SUBNET_ID="$(terraform -chdir=terraform output -raw nlb_subnet_id)" envsubst < manifests/vminsert/nlb.yaml \
   | kubectl --context app apply -f -
 ```
+
+## Обновление CRD оператора VictoriaMetrics
+
+По умолчанию чарт ставит CRD оператора (`operator.victoriametrics.com/v1beta1`) из своего каталога `crds/`: helm создаёт их один раз при `install` и на `upgrade` не трогает, метаданных владения релизом у них нет. Параметр `victoria-metrics-operator.crds.plain: false` переводит CRD в шаблоны чарта, и тогда `helm upgrade` обновляет их вместе с чартом. Проверено на стенде:
+
+- **свежая установка сразу с `crds.plain: false` не работает**: чарт рендерит и CRD, и кастомные ресурсы (`VMAgent`, `VMCluster`, `VMServiceScrape`, …) в одном релизе, а на момент сборки манифеста CRD ещё не зарегистрированы — `Error: unable to build kubernetes objects from release manifest: … no matches for kind "VMAgent" … ensure CRDs are installed first`;
+- **на существующем релизе `helm upgrade --set victoria-metrics-operator.crds.plain=false`** падает с `invalid ownership metadata`: CRD из `crds/` не принадлежат релизу;
+- после усыновления CRD релизу обновление работает. Один раз на кластер:
+
+  ```bash
+  for crd in $(kubectl --context app get crd -o name | grep operator.victoriametrics.com); do
+    kubectl --context app label --overwrite "$crd" app.kubernetes.io/managed-by=Helm
+    kubectl --context app annotate --overwrite "$crd" \
+      meta.helm.sh/release-name=vmks meta.helm.sh/release-namespace=vmks
+  done
+  helm --kube-context app upgrade vmks \
+    oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack \
+    --namespace vmks --version 0.100.2 -f vmks-values.yaml \
+    --set victoria-metrics-operator.crds.plain=false
+  ```
+
+  Дальше CRD обновляются обычным `helm upgrade` (проверено: `--set victoria-metrics-operator.crds.annotations.<ключ>=<значение>` доезжает до аннотаций CRD). То же для контекста `elastic` с `vmks-elastic-values.yaml`.
+
+В values-файлах стенда `crds.plain` не выставляется намеренно: иначе ломается установка с нуля.
 
 ## Установка prometheus-elasticsearch-exporter
 
