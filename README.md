@@ -51,7 +51,7 @@
 
 Диски — HDD (`network-hdd` для загрузочных, `yc-network-hdd` для PVC), кроме зоны `e`: там загрузочные диски и PVC Elasticsearch — SSD (`network-ssd`/`yc-network-ssd`), а PVC vmstorage — `yc-network-ssd` во всех зонах.
 
-Версии: Elasticsearch **9.6.0**, ECK **3.6.0**, Traefik **43.3.0**, victoria-metrics-k8s-stack **0.100.2**, prometheus-operator-crds **33.0.2**, prometheus-elasticsearch-exporter **8.3.0**, goldpinger **1.2.0** (образ `bloomberg/goldpinger:3.11.5`), CloudNativePG **0.30.0** (оператор 1.31.0, PostgreSQL **17.5-22**).
+Версии: Elasticsearch **9.6.0**, ECK **3.6.0**, Traefik **43.3.0**, victoria-metrics-k8s-stack **0.100.2**, prometheus-operator-crds **34.0.0**, prometheus-elasticsearch-exporter **8.3.0**, goldpinger **1.2.0** (образ `bloomberg/goldpinger:3.11.5`), CloudNativePG **0.30.0** (оператор 1.31.0, PostgreSQL **17.5-22**).
 
 Elasticsearch разнесён по ролям: узлы `master` держат только кворум, узлы `data` хранят шарды. Это важно для эксперимента: изоляция одной зоны гасит сразу и master, и data этой зоны — но два master из трёх остаются живы, то есть кворум сохраняется. Репликация шардов настроена «сознанием зоны» (zone awareness) с принудительным распределением по трём зонам: индекс `load` имеет **1 primary и 2 replica**, по копии в каждой зоне.
 
