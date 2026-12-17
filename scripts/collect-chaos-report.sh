@@ -42,14 +42,14 @@ while IFS=$'\t' read -r _id epoch text tags; do
     *" end "*)   phase=end ;;
   esac
   [ -z "$phase" ] && continue
-  zone="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(ru-central1-)?[ade]$' || true)"
-  case "$zone" in a|d|e) zone="ru-central1-$zone" ;; esac
+  zone="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(ru-central1-)?[adf]$' || true)"
+  case "$zone" in a|d|f) zone="ru-central1-$zone" ;; esac
   [ -z "$zone" ] && continue
   case " $ZONES " in *" $zone "*) ;; *) continue ;; esac
   action=isolate
   case "$text" in *restore*) action=restore ;; esac
   if [ "$kind" = sg ]; then
-    scope="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(elastic-master|elastic-data|app)-[ade]$' || true)"
+    scope="$(printf '%s\n' "$tags" | tr ' ' '\n' | grep -m1 -E '^(elastic-master|elastic-data|app)-[adf]$' || true)"
   else
     scope="$(printf '%s\n' "$text" | sed -n 's/.*NLB \([A-Za-z0-9_-]*\).*/\1/p' | head -n1)"
     if [ -z "$scope" ]; then

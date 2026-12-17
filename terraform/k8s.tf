@@ -47,8 +47,8 @@ resource "yandex_kubernetes_cluster" "elastic_chaos" {
       }
 
       location {
-        zone      = local.subnet_e_zone
-        subnet_id = local.subnet_e_id
+        zone      = local.subnet_f_zone
+        subnet_id = local.subnet_f_id
       }
 
       location {
@@ -122,9 +122,9 @@ resource "yandex_kubernetes_node_group" "elastic_master_a" {
   }
 }
 
-resource "yandex_kubernetes_node_group" "elastic_master_e" {
-  name        = "elastic-master-e"
-  description = "Elasticsearch master in ru-central1-e"
+resource "yandex_kubernetes_node_group" "elastic_master_f" {
+  name        = "elastic-master-f"
+  description = "Elasticsearch master in ru-central1-f"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
   version     = "1.35"
 
@@ -135,16 +135,16 @@ resource "yandex_kubernetes_node_group" "elastic_master_e" {
   }
 
   allocation_policy {
-    location { zone = local.subnet_e_zone }
+    location { zone = local.subnet_f_zone }
   }
 
   instance_template {
     platform_id = "standard-v3"
-    name        = "rc1e-elastic-master-{instance.short_id}"
+    name        = "rc1f-elastic-master-{instance.short_id}"
 
     network_interface {
       nat        = false
-      subnet_ids = [local.subnet_e_id]
+      subnet_ids = [local.subnet_f_id]
     }
 
     resources {
@@ -153,7 +153,7 @@ resource "yandex_kubernetes_node_group" "elastic_master_e" {
     }
 
     boot_disk {
-      # В зоне e квота HDD — 20 ГиБ на всю зону, поэтому загрузочный диск на SSD.
+      # В зоне f квота HDD исчерпана, загрузочный диск на SSD 32 ГиБ.
       type = "network-ssd"
       size = 32
     }
@@ -258,9 +258,9 @@ resource "yandex_kubernetes_node_group" "elastic_data_a" {
   }
 }
 
-resource "yandex_kubernetes_node_group" "elastic_data_e" {
-  name        = "elastic-data-e"
-  description = "Elasticsearch data in ru-central1-e"
+resource "yandex_kubernetes_node_group" "elastic_data_f" {
+  name        = "elastic-data-f"
+  description = "Elasticsearch data in ru-central1-f"
   cluster_id  = yandex_kubernetes_cluster.elastic_chaos.id
   version     = "1.35"
 
@@ -271,16 +271,16 @@ resource "yandex_kubernetes_node_group" "elastic_data_e" {
   }
 
   allocation_policy {
-    location { zone = local.subnet_e_zone }
+    location { zone = local.subnet_f_zone }
   }
 
   instance_template {
     platform_id = "standard-v3"
-    name        = "rc1e-elastic-data-{instance.short_id}"
+    name        = "rc1f-elastic-data-{instance.short_id}"
 
     network_interface {
       nat        = false
-      subnet_ids = [local.subnet_e_id]
+      subnet_ids = [local.subnet_f_id]
     }
 
     resources {
@@ -289,7 +289,7 @@ resource "yandex_kubernetes_node_group" "elastic_data_e" {
     }
 
     boot_disk {
-      # В зоне e квота HDD — 20 ГиБ на всю зону, поэтому загрузочный диск на SSD.
+      # В зоне f квота HDD исчерпана, загрузочный диск на SSD 32 ГиБ.
       type = "network-ssd"
       size = 32
     }

@@ -1,12 +1,12 @@
 # Развёртывание инфраструктуры: Terraform
 
-Два Yandex Managed Kubernetes 1.35 в одной VPC. `elastic`: шесть node group, master 2 vCPU / 4 ГБ (по одной ноде в зоне) и data 4 vCPU / 16 ГБ (по две ноды в зоне) в `ru-central1-a`/`d`/`e`. `app`: три node group 4 vCPU / 16 ГБ, по одной в тех же зонах. Ноды preemptible, без публичного IP. Загрузочные диски — HDD, кроме зоны `e`: квота `compute.hddDisks.size.ru-central1-e` — 20 ГиБ на всю зону, поэтому ноды зоны `e` на SSD с загрузочным диском 32 ГиБ, PVC Elasticsearch в `e` — `yc-network-ssd`, PVC vmstorage — `yc-network-ssd` во всех зонах (30 ГиБ HDD не влезает в квоту `e`). Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `terraform/k8s.tf`/`terraform/k8s-app.tf`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — один NAT Gateway. Публичные IP только у внешних NLB Traefik. Между кластерами — internal NLB Traefik.
+Два Yandex Managed Kubernetes 1.35 в одной VPC. `elastic`: шесть node group, master 2 vCPU / 4 ГБ (по одной ноде в зоне) и data 4 vCPU / 16 ГБ (по две ноды в зоне) в `ru-central1-a`/`d`/`f`. `app`: три node group 4 vCPU / 16 ГБ, по одной в тех же зонах. Ноды preemptible, без публичного IP. Загрузочные диски и PVC — HDD (`network-hdd` / `yc-network-hdd`) в зонах `a` и `d`; в зоне `f` квота HDD исчерпана, поэтому ноды зоны `f` на SSD с загрузочным диском 32 ГиБ, PVC Elasticsearch в `f` — `yc-network-ssd`, PVC vmstorage, vmselect и PostgreSQL (CNPG) — `yc-network-ssd` во всех зонах. Исключение: API master обоих кластеров — внешний endpoint (`public_ip = true` в `terraform/k8s.tf`/`terraform/k8s-app.tf`), осознанное решение для доступа с ноутбука. Egress приватных подсетей — один NAT Gateway. Публичные IP только у внешних NLB Traefik. Между кластерами — internal NLB Traefik.
 
 Service account: `elastic-chaos-monkey`.
 
 ## Сеть
 
-Подсети `10.0.1.0/24` (`a`), `10.0.2.0/24` (`e`), `10.0.3.0/24` (`d`) общие.
+Подсети `10.0.1.0/24` (`a`), `10.0.2.0/24` (`f`), `10.0.3.0/24` (`d`) общие.
 
 Reserved internal IP в подсети `a`: Traefik `elastic` `10.0.1.33`, Traefik `app` `10.0.1.34`, `vminsert` `10.0.1.35`. Публичные IP: внешний NLB Traefik `app` и `elastic`.
 
@@ -123,10 +123,10 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 
     ```bash
     helm --kube-context app upgrade --install loadgen loadgen/chart \
-      --namespace load
+      --namespace load --create-namespace
     ```
 
-    `--create-namespace` здесь не подходит: чарт сам содержит ресурс `Namespace` (`loadgen/chart/templates/deploy.yaml`), helm создаёт namespace раньше и установка падает с `namespaces "load" already exists`.
+    Ресурс `Namespace` в чарт не входит: helm сам создаёт namespace по `--create-namespace`. Если объявить `Namespace` в шаблоне, установка с `--create-namespace` падает с `namespaces "load" already exists`, а без него — с `namespaces "load" not found`.
 
 ### Проверка после установки
 
