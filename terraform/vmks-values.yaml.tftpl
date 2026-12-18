@@ -154,9 +154,8 @@ vmcluster:
       storage:
         volumeClaimTemplate:
           spec:
-            # Осознанное отличие от дешёвого стенда на HDD: PVC vmstorage может
-            # попасть в зону e, где квота HDD — 20 ГиБ, поэтому все три диска
-            # на SSD 30 ГиБ. Пересмотр — при упоре замеров в IOPS.
+            # PVC vmstorage может попасть в зону f, где квота HDD исчерпана,
+            # поэтому все три диска на SSD 30 ГиБ.
             storageClassName: yc-network-ssd
             accessModes: ["ReadWriteOnce"]
             resources:
@@ -186,6 +185,16 @@ vmcluster:
           labelSelector:
             matchLabels:
               app.kubernetes.io/name: vmselect
+      storage:
+        volumeClaimTemplate:
+          spec:
+            # PVC кэша vmselect может попасть в зону f, где квота HDD исчерпана,
+            # поэтому все диски на SSD.
+            storageClassName: yc-network-ssd
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests:
+                storage: 2Gi
       resources:
         limits:
           cpu: "500m"

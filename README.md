@@ -43,13 +43,13 @@
 
 | Компонент     | Нода                       | Под                                            | Диск                     |
 | ------------- | -------------------------- | ---------------------------------------------- | ------------------------ |
-| ES master ×3  | 2 vCPU / 4 ГБ              | request/limit 1 vCPU / 2 ГБ, heap 1 ГБ         | PVC 20 ГиБ + boot 64 ГиБ |
-| ES data ×6    | 4 vCPU / 16 ГБ             | request 2 vCPU / limit 4 vCPU, 4 ГБ, heap 2 ГБ | PVC 50 ГиБ + boot 64 ГиБ |
-| app worker ×3 | 4 vCPU / 16 ГБ             | loadgen request 10m / 32Mi, limit 200m / 128Mi | boot 64 ГиБ              |
+| ES master ×3  | 2 vCPU / 4 ГБ              | request/limit 1 vCPU / 2 ГБ, heap 1 ГБ         | PVC 20 ГиБ + boot 64 ГиБ (зона `f` — SSD, boot 32 ГиБ) |
+| ES data ×6    | 4 vCPU / 16 ГБ             | request 2 vCPU / limit 4 vCPU, 4 ГБ, heap 2 ГБ | PVC 50 ГиБ + boot 64 ГиБ (зона `f` — SSD, boot 32 ГиБ) |
+| app worker ×3 | 4 vCPU / 16 ГБ             | loadgen request 10m / 32Mi, limit 200m / 128Mi | boot 64 ГиБ (зона `f` — SSD, boot 32 ГиБ) |
 | loadgen       | 60 реплик, spread по зонам | —                                              | —                        |
 
 
-Диски — HDD (`network-hdd` для загрузочных, `yc-network-hdd` для PVC), кроме зоны `e`: там загрузочные диски и PVC Elasticsearch — SSD (`network-ssd`/`yc-network-ssd`), а PVC vmstorage — `yc-network-ssd` во всех зонах.
+Диски — HDD (`network-hdd` для загрузочных, `yc-network-hdd` для PVC) в зонах `a` и `d`; в зоне `f` квота HDD исчерпана, поэтому загрузочные диски и PVC Elasticsearch — SSD (`network-ssd`/`yc-network-ssd`), а PVC vmstorage, vmselect и PostgreSQL (CNPG) — `yc-network-ssd` во всех зонах.
 
 Версии: Elasticsearch **9.6.0**, ECK **3.6.0**, Traefik **43.3.0**, victoria-metrics-k8s-stack **0.100.2**, prometheus-operator-crds **34.0.0**, prometheus-elasticsearch-exporter **8.3.0**, goldpinger **1.2.0** (образ `bloomberg/goldpinger:3.11.5`), CloudNativePG **0.30.0** (оператор 1.31.0, PostgreSQL **17.5-22**).
 
@@ -137,7 +137,7 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 Да, без ручного вмешательства. После [`restore-zone.sh`](scripts/restore-zone.sh) (возврат security group или включение зоны обратно на NLB) кластер снова становится `green`, копия шарда садится на место сама. Переселение шардов вручную не требуется — сценарий восстановления на это и рассчитан.
 
 **6. Не мешает ли сбой измерению?**  
-Во время изоляции пропадает скрейп экспортёра самой зоны `a` — часть метрик кластера за это окно недоступна, их приносят только `d` и `e`. Для чистой картины по времени стоит смотреть на дашборды, а не только на накопительные счётчики.
+Во время изоляции пропадает скрейп экспортёра самой зоны `a` — часть метрик кластера за это окно недоступна, их приносят только `d` и `f`. Для чистой картины по времени стоит смотреть на дашборды, а не только на накопительные счётчики.
 
 ### Что вне рамок
 

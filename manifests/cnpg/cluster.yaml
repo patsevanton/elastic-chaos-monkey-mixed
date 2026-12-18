@@ -11,7 +11,9 @@ spec:
     topologyKey: topology.kubernetes.io/zone
     podAntiAffinityType: required
   storage:
-    storageClass: yc-network-hdd
+    # PVC может попасть в зону f, где квота HDD исчерпана,
+    # поэтому все три диска на SSD.
+    storageClass: yc-network-ssd
     size: 10Gi
   resources:
     requests:

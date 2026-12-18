@@ -63,7 +63,7 @@ spec:
             resources:
               requests:
                 storage: 20Gi
-    - name: master-e
+    - name: master-f
       count: 1
       config:
         node.roles: ["master"]
@@ -75,7 +75,7 @@ spec:
         spec:
           priorityClassName: high
           nodeSelector:
-            topology.kubernetes.io/zone: ru-central1-e
+            topology.kubernetes.io/zone: ru-central1-f
           initContainers:
             - name: sysctl
               securityContext:
@@ -100,7 +100,7 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            # В зоне e квота HDD — 20 ГиБ на всю зону, PVC на SSD.
+            # В зоне f квота HDD исчерпана, PVC на SSD.
             storageClassName: yc-network-ssd
             resources:
               requests:
@@ -152,7 +152,7 @@ spec:
         node.roles: ["data", "ingest"]
         node.attr.zone: ru-central1-a
         cluster.routing.allocation.awareness.attributes: k8s_node_name,zone
-        cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-e,ru-central1-d
+        cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-f,ru-central1-d
         cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
@@ -198,13 +198,13 @@ spec:
             resources:
               requests:
                 storage: 50Gi
-    - name: data-e
+    - name: data-f
       count: 2
       config:
         node.roles: ["data", "ingest"]
-        node.attr.zone: ru-central1-e
+        node.attr.zone: ru-central1-f
         cluster.routing.allocation.awareness.attributes: k8s_node_name,zone
-        cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-e,ru-central1-d
+        cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-f,ru-central1-d
         cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
@@ -221,7 +221,7 @@ spec:
                       elasticsearch.k8s.elastic.co/node-data: "true"
                   topologyKey: kubernetes.io/hostname
           nodeSelector:
-            topology.kubernetes.io/zone: ru-central1-e
+            topology.kubernetes.io/zone: ru-central1-f
           initContainers:
             - name: sysctl
               securityContext:
@@ -246,7 +246,7 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            # В зоне e квота HDD — 20 ГиБ на всю зону, PVC на SSD.
+            # В зоне f квота HDD исчерпана, PVC на SSD.
             storageClassName: yc-network-ssd
             resources:
               requests:
@@ -257,7 +257,7 @@ spec:
         node.roles: ["data", "ingest"]
         node.attr.zone: ru-central1-d
         cluster.routing.allocation.awareness.attributes: k8s_node_name,zone
-        cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-e,ru-central1-d
+        cluster.routing.allocation.awareness.force.zone.values: ru-central1-a,ru-central1-f,ru-central1-d
         cluster.system_indices.auto_expand_replicas: 1-2
         xpack.security.authc.anonymous.username: anonymous
         xpack.security.authc.anonymous.roles: superuser
