@@ -142,7 +142,7 @@ func ensureIndex(es string) {
 		}
 		if code == http.StatusBadRequest {
 			// resource_already_exists_exception: индекс уже существует.
-			// Логируем и доводим число реплик до indexReplicas, см. AGENTS.md.
+			// Логируем и доводим число реплик до indexReplicas, см. docs/agents/deploy.md.
 			fmt.Fprintf(os.Stderr, "ensureIndex: %s already exists (http %d), ensuring replicas\n", indexName, code)
 			if ensureReplicas(es) {
 				return

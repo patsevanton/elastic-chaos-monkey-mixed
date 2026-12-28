@@ -36,7 +36,7 @@
 | `app`     | приложение-нагрузчик, VictoriaMetrics + Grafana, Traefik, goldpinger | клиент и наблюдаемость |
 
 
-Факты о размещении стенда — в [AGENTS.md](AGENTS.md), они не дублируются в статье.
+Факты о размещении стенда — в [docs/agents/infrastructure.md](docs/agents/infrastructure.md), они не дублируются в статье.
 
 Ключевые размеры:
 
@@ -110,7 +110,7 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 3. Поднять Traefik, VictoriaMetrics (+ CNPG для Grafana), ECK, goldpinger и loadgen.
 4. Запустить [`./scripts/chaos-run.sh`](scripts/chaos-run.sh) (по умолчанию `--method sg`; лёгкий режим — `./scripts/chaos-run.sh --method nlb-disable`). Текущие security group изолируемых групп узлов `isolate-zone.sh` читает сам перед изоляцией и восстанавливает их при возврате зоны.
 
-Полный пошаговый порядок установки (все helm-команды, манифесты, проверки после установки) — в [AGENTS.md](AGENTS.md). Устройство инфраструктуры — в [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
+Полный пошаговый порядок установки (все helm-команды, манифесты, проверки после установки) и устройство инфраструктуры — в [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
 
 Останов: `Ctrl-C` в [`chaos-run.sh`](scripts/chaos-run.sh) снимает изоляцию, если зона уже изолирована, и восстанавливает её; [`isolate-zone.sh`](scripts/isolate-zone.sh) сам откатывает зону при ошибке или `Ctrl-C`. Вручную: остановить нагрузку и вызвать [`restore-zone.sh`](scripts/restore-zone.sh) (метод берётся из state). Ни `terraform apply`, ни выключение VM для этого не используются.
 

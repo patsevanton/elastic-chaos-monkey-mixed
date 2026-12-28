@@ -1,6 +1,6 @@
 locals {
   # Values-файлы для helm остаются в корне репозитория: команды helm в README и
-  # AGENTS.md запускаются оттуда, а Terraform-конфигурация живёт в terraform/.
+  # INFRASTRUCTURE.md запускаются оттуда, а Terraform-конфигурация живёт в terraform/.
   # path.root при -chdir=terraform равен «.», поэтому родитель — это «..»;
   # local_file разрешает относительный путь от каталога, где работает Terraform.
   values_dir = ".."
