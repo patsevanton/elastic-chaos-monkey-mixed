@@ -1,7 +1,8 @@
 name: Checks
 
-# Манифесты проверяются без кластера: kubeconform по manifests/ и рендеру
-# loadgen/chart, yamllint. Те же проверки локально — ./scripts/validate-manifests.sh
+# Без кластера проверяются: манифесты (kubeconform по manifests/ и рендеру
+# loadgen/chart, yamllint; локально — ./scripts/validate-manifests.sh),
+# shell-скрипты (bash -n, shellcheck) и loadgen (go vet, go test).
 on:
   pull_request:
   push:
@@ -12,6 +13,46 @@ permissions:
   contents: read
 
 jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: Check bash syntax
+        run: |
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Run shellcheck
+        run: shellcheck scripts/*.sh
+
+  loadgen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: loadgen
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: loadgen/go.mod
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run go test
+        run: go test ./...
+
   manifests:
     runs-on: ubuntu-latest
     steps:

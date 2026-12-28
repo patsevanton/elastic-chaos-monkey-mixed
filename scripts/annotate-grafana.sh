@@ -7,7 +7,7 @@ shift
 TAGS_JSON="$(printf '%s\n' "$@" | jq -R . | jq -s .)"
 
 GRAFANA_URL="${GRAFANA_URL:-$(terraform -chdir=terraform output -raw grafana_url)}"
-GRAFANA_USER=admin
+GRAFANA_USER="admin"
 GRAFANA_PASSWORD="$(kubectl --context app -n vmks get secret vmks-grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
 
 PAYLOAD="$(jq -n \
