@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 972 668" width="972" height="668" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+
+  <rect width="972" height="668" fill="#f8fafc"/>
+
+  <text x="24.3" y="44" font-size="28" font-weight="700" fill="#0f172a">Изоляция зоны ru-central1-a: два метода</text>
+  <text x="24.3" y="72" font-size="14.5" fill="#475569">Сбой только на уровне облака · без power-off VM · запуск через isolate-zone.sh / restore-zone.sh.</text>
+
+  <!-- Left panel: SG method -->
+  <rect x="24.3" y="94" width="450" height="492" rx="11.34" fill="#ffffff" stroke="#dbe3ee"/>
+  <text x="44" y="126" font-size="17" font-weight="700" fill="#0f172a">--method sg</text>
+  <rect x="336" y="108" width="118" height="24" rx="12" fill="#fee2e2" stroke="#fca5a5"/>
+  <text x="395" y="124" font-size="11" font-weight="700" fill="#991b1b" text-anchor="middle">по умолчанию</text>
+  <text x="44" y="148" font-size="12" fill="#64748b">пустой security group на 3 node group · тег Grafana: sg</text>
+
+  <!-- Zone A isolated -->
+  <rect x="130" y="170" width="238" height="114" rx="8.1" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+  <text x="249" y="194" font-size="13" font-weight="700" fill="#991b1b" text-anchor="middle">ru-central1-a (изолирована)</text>
+  <text x="249" y="214" font-size="11.5" fill="#475569" text-anchor="middle">elastic-master-a · elastic-data-a</text>
+  <text x="249" y="232" font-size="11.5" fill="#475569" text-anchor="middle">app-a · VM остаются RUNNING</text>
+  <rect x="152" y="246" width="194" height="26" rx="13" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="249" y="263" font-size="11" font-weight="700" fill="#991b1b" text-anchor="middle">SG: zone-isolation (пустой)</text>
+
+  <!-- Blocked links -->
+  <line x1="184" y1="284" x2="132" y2="352" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="5 4"/>
+  <line x1="314" y1="284" x2="366" y2="352" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="5 4"/>
+  <rect x="108" y="308" width="84" height="22" rx="11" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="150" y="323" font-size="10.5" font-weight="700" fill="#991b1b" text-anchor="middle">весь трафик ×</text>
+  <rect x="306" y="308" width="84" height="22" rx="11" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="348" y="323" font-size="10.5" font-weight="700" fill="#991b1b" text-anchor="middle">весь трафик ×</text>
+
+  <!-- Live zones D and F -->
+  <rect x="44" y="354" width="192" height="72" rx="8.1" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="140" y="382" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">ru-central1-d</text>
+  <text x="140" y="402" font-size="11" fill="#475569" text-anchor="middle">Ready · кворум ES</text>
+
+  <rect x="262" y="354" width="192" height="72" rx="8.1" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="358" y="382" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">ru-central1-f</text>
+  <text x="358" y="402" font-size="11" fill="#475569" text-anchor="middle">Ready · кворум ES</text>
+
+  <line x1="236" y1="390" x2="262" y2="390" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+
+  <!-- Bullets SG -->
+  <line x1="44" y1="450" x2="454" y2="450" stroke="#e2e8f0"/>
+  <text x="44" y="476" font-size="12" fill="#334155">• hot-replace SG параллельно на 3 node group</text>
+  <text x="44" y="500" font-size="12" fill="#334155">• ноды a выпадают из NLB по health-check</text>
+  <text x="44" y="524" font-size="12" fill="#334155">• кворум master: 2 из 3 живы (зоны d и f)</text>
+  <text x="44" y="548" font-size="12" fill="#334155">• скрейп экспортёра зоны a временно пропадает</text>
+  <text x="44" y="572" font-size="12" fill="#475569">• откат: возврат сохранённых SG из state</text>
+
+  <!-- Right panel: nlb-disable method -->
+  <rect x="497.7" y="94" width="450" height="492" rx="11.34" fill="#ffffff" stroke="#dbe3ee"/>
+  <text x="517.4" y="126" font-size="17" font-weight="700" fill="#0f172a">--method nlb-disable</text>
+  <rect x="814" y="108" width="114" height="24" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="871" y="124" font-size="11" font-weight="700" fill="#1e40af" text-anchor="middle">лёгкий режим</text>
+  <text x="517.4" y="148" font-size="12" fill="#64748b">disable-zones на 4 NLB стенда · тег Grafana: nlb</text>
+
+  <!-- 4 NLB cards -->
+  <rect x="517.4" y="170" width="200" height="60" rx="7.29" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="617.4" y="192" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle">Traefik elastic (int)</text>
+  <text x="617.4" y="216" font-size="11" text-anchor="middle"><tspan font-weight="700" fill="#991b1b">a: off</tspan><tspan fill="#94a3b8">&#160;&#160;·&#160;&#160;</tspan><tspan fill="#166534">d, f: on</tspan></text>
+
+  <rect x="728" y="170" width="200" height="60" rx="7.29" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="828" y="192" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle">vminsert-nlb (int)</text>
+  <text x="828" y="216" font-size="11" text-anchor="middle"><tspan font-weight="700" fill="#991b1b">a: off</tspan><tspan fill="#94a3b8">&#160;&#160;·&#160;&#160;</tspan><tspan fill="#166534">d, f: on</tspan></text>
+
+  <rect x="517.4" y="242" width="200" height="60" rx="7.29" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="617.4" y="264" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle">Traefik app (int)</text>
+  <text x="617.4" y="288" font-size="11" text-anchor="middle"><tspan font-weight="700" fill="#991b1b">a: off</tspan><tspan fill="#94a3b8">&#160;&#160;·&#160;&#160;</tspan><tspan fill="#166534">d, f: on</tspan></text>
+
+  <rect x="728" y="242" width="200" height="60" rx="7.29" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="828" y="264" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle">Traefik app (pub)</text>
+  <text x="828" y="288" font-size="11" text-anchor="middle"><tspan font-weight="700" fill="#991b1b">a: off</tspan><tspan fill="#94a3b8">&#160;&#160;·&#160;&#160;</tspan><tspan fill="#166534">d, f: on</tspan></text>
+
+  <!-- Arrow down noting traffic only -->
+  <line x1="722.7" y1="302" x2="722.7" y2="352" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrow-red)"/>
+  <rect x="614" y="314" width="217" height="22" rx="11" fill="#fef3c7" stroke="#fcd34d"/>
+  <text x="722.5" y="329" font-size="10.5" font-weight="700" fill="#92400e" text-anchor="middle">только трафик через NLB в зоне a</text>
+
+  <!-- All nodes stay Ready -->
+  <rect x="517.4" y="354" width="410.6" height="72" rx="8.1" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="722.7" y="382" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">Ноды a / d / f остаются Ready</text>
+  <text x="722.7" y="402" font-size="11" fill="#475569" text-anchor="middle">elastic-master-a · elastic-data-a · app-a и поды не тронуты</text>
+
+  <!-- Bullets NLB -->
+  <line x1="517.4" y1="450" x2="928" y2="450" stroke="#e2e8f0"/>
+  <text x="517.4" y="476" font-size="12" fill="#334155">• 4 NLB ищутся по listeners[].address через yc CLI</text>
+  <text x="517.4" y="500" font-size="12" fill="#334155">• disable-zones вызывается параллельно для 4 NLB</text>
+  <text x="517.4" y="524" font-size="12" fill="#334155">• --nlb-hold 180 с (--duration округляется до минут)</text>
+  <text x="517.4" y="548" font-size="12" fill="#334155">• лимит YC: не чаще раза в 2 мин на один NLB</text>
+  <text x="517.4" y="572" font-size="12" fill="#475569">• откат: enable-zones для id из state</text>
+
+  <!-- Bottom shared rules bar -->
+  <rect x="24.3" y="604" width="923.4" height="44" rx="9.72" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="486" y="630" font-size="12" fill="#3730a3" text-anchor="middle">Окно изоляции: STEP_SECONDS=120 с  ·  terraform apply не использовать (ignore_changes)  ·  при ошибке или Ctrl-C — автооткат</text>
+</svg>

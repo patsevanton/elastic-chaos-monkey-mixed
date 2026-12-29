@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 972 900" width="972" height="900" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+
+  <rect width="972" height="900" fill="#f8fafc"/>
+
+  <text x="24.3" y="44" font-size="29" font-weight="700" fill="#0f172a">Стенд: сеть, зоны и точки входа</text>
+  <text x="24.3" y="72" font-size="14.5" fill="#475569">Yandex Cloud · 2× Managed Kubernetes 1.35 · Cilium · VPC elastic-chaos-vpc · у узлов нет публичных IP.</text>
+
+  <!-- External access row -->
+  <rect x="24.3" y="92" width="450" height="84" rx="9.72" fill="#ffffff" stroke="#dbe3ee"/>
+  <text x="42" y="119" font-size="14.5" font-weight="700" fill="#0f172a">Браузер / оператор</text>
+  <text x="42" y="142" font-size="12" fill="#475569">public NLB Traefik elastic → kibana.&lt;IP&gt;.sslip.io</text>
+  <text x="42" y="160" font-size="12" fill="#475569">public NLB Traefik app → grafana.&lt;IP&gt;.sslip.io</text>
+
+  <rect x="497.7" y="92" width="450" height="84" rx="9.72" fill="#ffffff" stroke="#dbe3ee"/>
+  <text x="515.4" y="119" font-size="14.5" font-weight="700" fill="#0f172a">kubectl / Helm с ноутбука</text>
+  <text x="515.4" y="142" font-size="12" fill="#475569">API master elastic и app: public_ip = true</text>
+  <text x="515.4" y="160" font-size="12" fill="#64748b">осознанное исключение для доступа к кластерам</text>
+
+  <!-- Arrows from external to VPC -->
+  <line x1="249" y1="176" x2="249" y2="204" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="722.7" y1="176" x2="722.7" y2="204" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+
+  <!-- Main VPC container -->
+  <rect x="24.3" y="206" width="923.4" height="594" rx="11.34" fill="#ffffff" stroke="#dbe3ee"/>
+  <text x="44" y="236" font-size="17" font-weight="700" fill="#0f172a">VPC elastic-chaos-vpc</text>
+  <text x="928" y="236" font-size="12.5" fill="#64748b" text-anchor="end">3 общие подсети · CNI: Cilium · egress через один NAT Gateway</text>
+
+  <!-- Control plane strip -->
+  <rect x="44" y="252" width="884" height="86" rx="9.72" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="60" y="274" font-size="13" font-weight="700" fill="#3730a3">Control plane (Managed Kubernetes 1.35, региональные мастера в a / d / f)</text>
+
+  <rect x="60" y="284" width="414" height="44" rx="6.48" fill="#ffffff" stroke="#818cf8"/>
+  <text x="76" y="303" font-size="12.5" font-weight="700" fill="#3730a3">elastic</text>
+  <text x="128" y="303" font-size="11.5" fill="#475569">база данных · pod 10.112.0.0/16 · svc 10.96.0.0/16</text>
+  <text x="76" y="320" font-size="11" fill="#64748b">ECK 3.6.0 · Elasticsearch 9.6.0 · Kibana · Traefik · goldpinger</text>
+
+  <rect x="498" y="284" width="414" height="44" rx="6.48" fill="#ffffff" stroke="#818cf8"/>
+  <text x="514" y="303" font-size="12.5" font-weight="700" fill="#3730a3">app</text>
+  <text x="550" y="303" font-size="11.5" fill="#475569">клиент и наблюдаемость · 10.113.0.0/16 · 10.97.0.0/16</text>
+  <text x="514" y="320" font-size="11" fill="#64748b">loadgen · VictoriaMetrics + Grafana · CNPG · Traefik · goldpinger</text>
+
+  <!-- Zone A -->
+  <rect x="44" y="356" width="282" height="310" rx="9.72" fill="#f8fafc" stroke="#fca5a5" stroke-dasharray="5 3"/>
+  <text x="60" y="382" font-size="15.5" font-weight="700" fill="#0f172a">ru-central1-a</text>
+  <rect x="234" y="366" width="76" height="20" rx="10" fill="#fee2e2" stroke="#fca5a5"/>
+  <text x="272" y="380" font-size="10.5" font-weight="700" fill="#991b1b" text-anchor="middle">цель chaos</text>
+  <text x="60" y="400" font-size="12" fill="#64748b">подсеть 10.0.1.0/24</text>
+
+  <rect x="58" y="416" width="254" height="122" rx="7.29" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="72" y="439" font-size="13" font-weight="700" fill="#1e40af">кластер elastic · 3 ноды</text>
+  <text x="72" y="462" font-size="11.5" fill="#334155">elastic-master-a · 1× 2 vCPU / 4 ГБ</text>
+  <text x="72" y="482" font-size="11.5" fill="#334155">elastic-data-a · 2× 4 vCPU / 16 ГБ</text>
+  <text x="72" y="504" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ</text>
+  <text x="72" y="522" font-size="11" fill="#64748b">preemptible · nat: false</text>
+
+  <rect x="58" y="550" width="254" height="78" rx="7.29" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="72" y="573" font-size="13" font-weight="700" fill="#166534">кластер app · 1 нода</text>
+  <text x="72" y="595" font-size="11.5" fill="#334155">app-a · 1× 4 vCPU / 16 ГБ</text>
+  <text x="72" y="615" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ · preemptible</text>
+
+  <text x="185" y="651" font-size="11" fill="#991b1b" text-anchor="middle">подсеть размещения internal NLB</text>
+
+  <!-- Zone D -->
+  <rect x="345" y="356" width="282" height="310" rx="9.72" fill="#f8fafc" stroke="#dbe3ee"/>
+  <text x="361" y="382" font-size="15.5" font-weight="700" fill="#0f172a">ru-central1-d</text>
+  <text x="361" y="400" font-size="12" fill="#64748b">подсеть 10.0.3.0/24</text>
+
+  <rect x="359" y="416" width="254" height="122" rx="7.29" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="373" y="439" font-size="13" font-weight="700" fill="#1e40af">кластер elastic · 3 ноды</text>
+  <text x="373" y="462" font-size="11.5" fill="#334155">elastic-master-d · 1× 2 vCPU / 4 ГБ</text>
+  <text x="373" y="482" font-size="11.5" fill="#334155">elastic-data-d · 2× 4 vCPU / 16 ГБ</text>
+  <text x="373" y="504" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ</text>
+  <text x="373" y="522" font-size="11" fill="#64748b">preemptible · nat: false</text>
+
+  <rect x="359" y="550" width="254" height="78" rx="7.29" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="373" y="573" font-size="13" font-weight="700" fill="#166534">кластер app · 1 нода</text>
+  <text x="373" y="595" font-size="11.5" fill="#334155">app-d · 1× 4 vCPU / 16 ГБ</text>
+  <text x="373" y="615" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ · preemptible</text>
+
+  <text x="486" y="651" font-size="11" fill="#64748b" text-anchor="middle">живая зона во время изоляции</text>
+
+  <!-- Zone F -->
+  <rect x="646" y="356" width="282" height="310" rx="9.72" fill="#f8fafc" stroke="#dbe3ee"/>
+  <text x="662" y="382" font-size="15.5" font-weight="700" fill="#0f172a">ru-central1-f</text>
+  <rect x="832" y="366" width="80" height="20" rx="10" fill="#fef3c7" stroke="#fcd34d"/>
+  <text x="872" y="380" font-size="10.5" font-weight="700" fill="#92400e" text-anchor="middle">только SSD</text>
+  <text x="662" y="400" font-size="12" fill="#64748b">подсеть 10.0.2.0/24</text>
+
+  <rect x="660" y="416" width="254" height="122" rx="7.29" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="674" y="439" font-size="13" font-weight="700" fill="#1e40af">кластер elastic · 3 ноды</text>
+  <text x="674" y="462" font-size="11.5" fill="#334155">elastic-master-f · 1× 2 vCPU / 4 ГБ</text>
+  <text x="674" y="482" font-size="11.5" fill="#334155">elastic-data-f · 2× 4 vCPU / 16 ГБ</text>
+  <text x="674" y="504" font-size="11" fill="#92400e">boot: network-ssd 32 ГиБ</text>
+  <text x="674" y="522" font-size="11" fill="#64748b">preemptible · nat: false</text>
+
+  <rect x="660" y="550" width="254" height="78" rx="7.29" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="674" y="573" font-size="13" font-weight="700" fill="#166534">кластер app · 1 нода</text>
+  <text x="674" y="595" font-size="11.5" fill="#334155">app-f · 1× 4 vCPU / 16 ГБ</text>
+  <text x="674" y="615" font-size="11" fill="#92400e">boot: network-ssd 32 ГиБ · preemptible</text>
+
+  <text x="787" y="651" font-size="11" fill="#92400e" text-anchor="middle">квота HDD в зоне f исчерпана</text>
+
+  <!-- NLB and NAT strip -->
+  <rect x="44" y="684" width="884" height="96" rx="9.72" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="60" y="707" font-size="13" font-weight="700" fill="#334155">Балансировщики (NLB) и исходящий трафик</text>
+
+  <rect x="60" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="141" y="738" font-size="12" font-weight="700" fill="#1e40af" text-anchor="middle">Traefik elastic</text>
+  <text x="141" y="756" font-size="10.5" fill="#475569" text-anchor="middle">internal NLB · entrypoint web</text>
+
+  <rect x="232" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#86efac"/>
+  <text x="313" y="738" font-size="12" font-weight="700" fill="#166534" text-anchor="middle">Traefik app</text>
+  <text x="313" y="756" font-size="10.5" fill="#475569" text-anchor="middle">internal NLB · entrypoint web</text>
+
+  <rect x="404" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#86efac"/>
+  <text x="485" y="738" font-size="12" font-weight="700" fill="#166534" text-anchor="middle">vminsert-nlb</text>
+  <text x="485" y="756" font-size="10.5" fill="#475569" text-anchor="middle">internal NLB · порт :8480</text>
+
+  <rect x="576" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#818cf8"/>
+  <text x="657" y="738" font-size="12" font-weight="700" fill="#3730a3" text-anchor="middle">public NLB (×2)</text>
+  <text x="657" y="756" font-size="10.5" fill="#475569" text-anchor="middle">Kibana · Grafana (:80)</text>
+
+  <rect x="748" y="718" width="164" height="48" rx="6.48" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="830" y="738" font-size="12" font-weight="700" fill="#334155" text-anchor="middle">NAT Gateway</text>
+  <text x="830" y="756" font-size="10.5" fill="#475569" text-anchor="middle">egress 0.0.0.0/0 (общий)</text>
+
+  <!-- Request path footer -->
+  <rect x="24.3" y="818" width="923.4" height="62" rx="9.72" fill="#eef2ff" stroke="#c7d2fe"/>
+  <text x="486" y="844" font-size="13.5" font-weight="700" fill="#3730a3" text-anchor="middle">Путь нагрузки:   под loadgen (app)  →  internal NLB Traefik (elastic)  →  ClusterIP elastic-es-http:9200</text>
+  <text x="486" y="866" font-size="12" fill="#475569" text-anchor="middle">Прямого балансировщика на Elasticsearch нет · Kibana в путь нагрузки не входит · Elasticsearch наружу не публикуется</text>
+</svg>
