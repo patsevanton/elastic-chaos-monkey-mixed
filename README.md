@@ -51,7 +51,7 @@
 | loadgen       | 60 реплик, мягкий spread по зонам (`maxSkew: 1`, `ScheduleAnyway`) | —                                              | —                        |
 
 
-Загрузочные диски нод — HDD (`network-hdd`) в зонах `a` и `d`; в зоне `f` квота HDD исчерпана, поэтому загрузочные диски зоны `f` — SSD (`network-ssd`). PVC Elasticsearch, vmstorage, vmselect и PostgreSQL (CNPG) — `yc-network-ssd` во всех зонах. Если упрёмся в квоту, нужно завести тикет на её увеличение.
+Загрузочные диски нод — HDD (`network-hdd`) в зонах `a` и `d`; в зоне `f` квота HDD исчерпана, поэтому загрузочные диски зоны `f` — SSD (`network-ssd`). PVC Elasticsearch, vmstorage, vmselect и PostgreSQL (CNPG) — `yc-network-ssd` во всех зонах. Если упрёмся в квоту HDD, нужно завести тикет на её увеличение.
 
 Версии: Elasticsearch **9.6.0**, ECK **3.6.0**, Traefik **43.3.0**, victoria-metrics-k8s-stack **0.100.2**, prometheus-operator-crds **34.0.0**, prometheus-elasticsearch-exporter **8.3.0**, goldpinger **1.2.0** (образ `bloomberg/goldpinger:3.11.5`), CloudNativePG **0.30.0** (оператор 1.31.0, PostgreSQL **17.5-22**).
 
