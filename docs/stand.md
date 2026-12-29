@@ -117,3 +117,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 - loadgen: 60/60 Ready; логи `kubectl --context app -n load logs -l app=loadgen` — без `ensureIndex: … retry`.
 - vmks в `app`: у подов grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter и оператора задан `priorityClassName: vmks-critical`.
 - Коннект до публичных IP из `terraform -chdir=terraform output public_ips_csv`: внешние NLB отвечают (404 на корне — норма), API master — `https://<ip>:443/healthz` = 200; Ingress kibana/grafana — 302.
+
+## Удаление
+
+Порядок удаления релизов, namespace, PVC и облачных ресурсов — в [uninstall.md](uninstall.md).
