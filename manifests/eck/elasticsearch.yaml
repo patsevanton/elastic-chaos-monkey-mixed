@@ -59,7 +59,7 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            storageClassName: yc-network-hdd
+            storageClassName: yc-network-ssd
             resources:
               requests:
                 storage: 20Gi
@@ -100,7 +100,6 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            # В зоне f квота HDD исчерпана, PVC на SSD.
             storageClassName: yc-network-ssd
             resources:
               requests:
@@ -142,7 +141,7 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            storageClassName: yc-network-hdd
+            storageClassName: yc-network-ssd
             resources:
               requests:
                 storage: 20Gi
@@ -194,7 +193,7 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            storageClassName: yc-network-hdd
+            storageClassName: yc-network-ssd
             resources:
               requests:
                 storage: 50Gi
@@ -246,7 +245,6 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            # В зоне f квота HDD исчерпана, PVC на SSD.
             storageClassName: yc-network-ssd
             resources:
               requests:
@@ -299,7 +297,7 @@ spec:
           spec:
             accessModes:
               - ReadWriteOnce
-            storageClassName: yc-network-hdd
+            storageClassName: yc-network-ssd
             resources:
               requests:
                 storage: 50Gi
