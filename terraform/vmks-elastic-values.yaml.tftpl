@@ -62,3 +62,13 @@ kube-state-metrics:
 
 prometheus-node-exporter:
   enabled: true
+
+victoria-metrics-operator:
+  # Обновление CRD оператора при helm upgrade: pre-install/pre-upgrade хук
+  # применяет CRD из вшитого в чарт crd.yaml.bz2 через kubectl apply --server-side.
+  # forceConflicts нужен, потому что CRD из каталога crds/ созданы field manager
+  # helm, а хук применяет их как kubectl.
+  crds:
+    upgrade:
+      enabled: true
+      forceConflicts: true
