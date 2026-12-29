@@ -36,7 +36,7 @@
 | `app`     | приложение-нагрузчик, VictoriaMetrics + Grafana, Traefik, goldpinger | клиент и наблюдаемость |
 
 
-Факты о размещении стенда — в [AGENTS.md](AGENTS.md), они не дублируются в статье.
+Факты о размещении стенда — в [docs/stand.md](docs/stand.md) и [AGENTS.md](AGENTS.md).
 
 ![Стенд: сеть, зоны и точки входа](docs/stand.svg)
 
@@ -108,7 +108,7 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 3. Поднять Traefik, VictoriaMetrics (+ CNPG для Grafana), ECK, goldpinger и loadgen.
 4. Запустить [`./scripts/chaos-run.sh`](scripts/chaos-run.sh) (`--method sg` по умолчанию или `--method nlb-disable`).
 
-Подробности: установка стенда — [docs/stand.md](docs/stand.md), мониторинг — [docs/monitoring.md](docs/monitoring.md), изоляция и откат (`Ctrl-C` / [`restore-zone.sh`](scripts/restore-zone.sh)) — [docs/zone-isolation.md](docs/zone-isolation.md).
+Подробности: установка стенда — [docs/stand.md](docs/stand.md), мониторинг — [docs/monitoring.md](docs/monitoring.md), изоляция и откат (`Ctrl-C` / [`restore-zone.sh`](scripts/restore-zone.sh)) — [docs/zone-isolation.md](docs/zone-isolation.md), удаление стенда — [docs/uninstall.md](docs/uninstall.md). Helm values — в [`helm/`](helm).
 
 **Границы эксперимента**
 
