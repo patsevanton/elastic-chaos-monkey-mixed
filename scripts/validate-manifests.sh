@@ -56,5 +56,5 @@ validate "loadgen/chart (helm template)" - <<<"$RENDERED"
 # Шаблон loadgen/chart/templates/deploy.yaml — Go-шаблон, а не YAML: yamllint на
 # нём даёт syntax error. Шаблон проверяется рендером через kubeconform выше, а
 # yamllint смотрит Chart.yaml и values.yaml.
-echo "yamllint: manifests/, *.yaml, loadgen/chart"
-yamllint -f parsable -c .yamllint manifests loadgen/chart/Chart.yaml loadgen/chart/values.yaml ./*.yaml
+echo "yamllint: manifests/, helm/*.yaml, loadgen/chart"
+yamllint -f parsable -c .yamllint manifests loadgen/chart/Chart.yaml loadgen/chart/values.yaml helm/*.yaml
