@@ -92,10 +92,10 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
     ```bash
     helm --kube-context app upgrade --install goldpinger goldpinger/goldpinger \
       --namespace goldpinger --create-namespace \
-      --version 1.2.0 -f goldpinger-values.yaml
+      --version 1.2.0 -f helm/goldpinger-values.yaml
     helm --kube-context elastic upgrade --install goldpinger goldpinger/goldpinger \
       --namespace goldpinger --create-namespace \
-      --version 1.2.0 -f goldpinger-values.yaml
+      --version 1.2.0 -f helm/goldpinger-values.yaml
     kubectl --context app apply -f manifests/exporter/cilium-scrape.yaml
     kubectl --context elastic apply -f manifests/exporter/cilium-scrape.yaml
     ```

@@ -16,7 +16,7 @@
 
 Из Cilium скрейпятся три таргета — `manifests/exporter/cilium-scrape.yaml`: `cilium-agent` (`:9090`, метрики `cilium_*`, включая latency между узлами), `cilium-operator` (`:6942`, `cilium_operator_*`) и `hubble` (`:9091`, `hubble_*`). У `hubble-relay` только gRPC `:4245`, метрик он не отдаёт. Панелей под `cilium_operator_*` и `hubble_*` пока нет, метрики смотрятся через Explore.
 
-Кластер в метриках обозначает один label — `cluster_name` (`app`/`elastic` из `externalLabels` vmagent). Свой label `cluster` у `elasticsearch_*` метрик (имя ES-кластера) снимается на скрейпе в [`../elasticsearch-exporter-values.yaml`](../elasticsearch-exporter-values.yaml): у него был второй смысл, а до первого ответа ES экспортёр писал туда `unknown_cluster`.
+Кластер в метриках обозначает один label — `cluster_name` (`app`/`elastic` из `externalLabels` vmagent). Свой label `cluster` у `elasticsearch_*` метрик (имя ES-кластера) снимается на скрейпе в [`../helm/elasticsearch-exporter-values.yaml`](../helm/elasticsearch-exporter-values.yaml): у него был второй смысл, а до первого ответа ES экспортёр писал туда `unknown_cluster`.
 
 ## Аннотации Grafana
 
@@ -79,12 +79,12 @@ NLB_SUBNET_ID="$(terraform -chdir=terraform output -raw nlb_subnet_id)" envsubst
 
 ## Установка prometheus-elasticsearch-exporter
 
-В контексте `elastic` (ES живёт там), helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** с `-f elasticsearch-exporter-values.yaml`: 3 реплики с spread по зонам, `es.uri` на `elastic-es-http.elastic.svc:9200`, `serviceMonitor.enabled: true`. Deployment в манифестах отсутствует.
+В контексте `elastic` (ES живёт там), helm-чарт `prometheus-community/prometheus-elasticsearch-exporter` **8.3.0** с `-f helm/elasticsearch-exporter-values.yaml`: 3 реплики с spread по зонам, `es.uri` на `elastic-es-http.elastic.svc:9200`, `serviceMonitor.enabled: true`. Deployment в манифестах отсутствует.
 
 ```bash
 helm --kube-context elastic upgrade --install elasticsearch-exporter \
     prometheus-community/prometheus-elasticsearch-exporter \
     --namespace elastic \
     --wait --version 8.3.0 --timeout 5m \
-    -f elasticsearch-exporter-values.yaml
+    -f helm/elasticsearch-exporter-values.yaml
 ```
