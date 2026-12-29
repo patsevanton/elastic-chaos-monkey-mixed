@@ -79,11 +79,7 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 
 Каждый шаг изоляции (смена security group или отключение зоны на NLB) помечается аннотацией в Grafana. На графиках это отдельный слой, синхронизированный по времени со сбоями. Дашборды: `elastic-loadgen-app` (ошибки и latency приложения), `elasticsearch-cluster` (здоровье кластера, шарды, сохранность данных), `goldpinger` (связность под-в-под), `cilium-node-latency` (сетевая latency между узлами).
 
-Мониторинг не должен падать раньше продукта, поэтому все компоненты vmks в `app` (Grafana, vmstorage, vmselect, vminsert, vmagent, kube-state-metrics, node-exporter, оператор) запускаются с `priorityClassName: vmks-critical`. Класс выше `high` у Elasticsearch и приоритета по умолчанию у loadgen, поэтому мониторинг вытесняется последним. Манифест — `manifests/vmks/priorityclass.yaml`, применяется в контекст `app` до `helm` vmks.
-
-Из Cilium скрейпятся три таргета — `manifests/exporter/cilium-scrape.yaml`: `cilium-agent` (`:9090`, метрики `cilium_*`, включая latency между узлами), `cilium-operator` (`:6942`, `cilium_operator_*`) и `hubble` (`:9091`, `hubble_*`). У `hubble-relay` только gRPC `:4245`, метрик он не отдаёт. Панелей под `cilium_operator_*` и `hubble_*` пока нет, метрики смотрятся через Explore.
-
-Кластер в метриках обозначает один label — `cluster_name` (`app`/`elastic` из `externalLabels` vmagent). Свой label `cluster` у `elasticsearch_*` метрик (имя ES-кластера) снимается на скрейпе в [`elasticsearch-exporter-values.yaml`](elasticsearch-exporter-values.yaml): у него был второй смысл, а до первого ответа ES экспортёр писал туда `unknown_cluster`.
+Приоритет мониторинга (`vmks-critical`), таргеты скрейпа Cilium, снятие метки `cluster` у `elasticsearch_*` и настройка аннотаций описаны в [docs/monitoring.md](docs/monitoring.md).
 
 ### Что и как ломается
 
@@ -93,11 +89,7 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 
 ![Изоляция зоны ru-central1-a: два метода](docs/zone-isolation.svg)
 
-Окно изоляции — **2 минуты** (`STEP_SECONDS=120`), после него зона чинится и стенд ждёт восстановления. Одновременно ломается не больше одной зоны.
-
-Важная деталь: security group и NLB переключаются **только скриптами** ([`isolate-zone.sh`](scripts/isolate-zone.sh) / [`restore-zone.sh`](scripts/restore-zone.sh)), а не через `terraform apply`. Иначе `terraform` в следующем прогоне «починит» эксперимент. Для этого у всех изолируемых групп узлов в конфигурации стоит `ignore_changes` на `security_group_ids`.
-
-`yc managed-kubernetes node-group update` меняет security group на живой VM, не пересоздавая узел (hot-replace), поэтому отдельно проверять пересоздание не нужно.
+Окно изоляции — **2 минуты** (`STEP_SECONDS=120`), после него зона чинится и стенд ждёт восстановления. Одновременно ломается не больше одной зоны. Подробности про `ignore_changes`, hot-replace security group, state и автооткат — в [docs/zone-isolation.md](docs/zone-isolation.md).
 
 ### Как измеряем
 
@@ -111,16 +103,12 @@ Elasticsearch разнесён по ролям: узлы `master` держат �
 
 Требуется: `yc` CLI, Terraform ≥ 1.3, `kubectl`, Helm ≥ 3, `jq`, `curl`, `envsubst`.
 
-Кратко порядок такой:
-
-1. `export TF_VAR_folder_id=<folder id>`, затем `terraform -chdir=terraform init && terraform -chdir=terraform apply`. Apply идемпотентен: собранный стенд — `No changes`, несобранный — создаётся. Конфигурация Terraform лежит в [`terraform/`](terraform), helm-команды и скрипты запускаются из корня репозитория.
-2. Получить kubeconfig обоих кластеров из `terraform -chdir=terraform output` (команды `*_credentials_command`).
+1. `export TF_VAR_folder_id=<folder id>`, затем `terraform -chdir=terraform init && terraform -chdir=terraform apply`.
+2. Получить kubeconfig обоих кластеров из `terraform -chdir=terraform output` (`*_credentials_command`).
 3. Поднять Traefik, VictoriaMetrics (+ CNPG для Grafana), ECK, goldpinger и loadgen.
-4. Запустить [`./scripts/chaos-run.sh`](scripts/chaos-run.sh) (по умолчанию `--method sg`; лёгкий режим — `./scripts/chaos-run.sh --method nlb-disable`). Текущие security group изолируемых групп узлов `isolate-zone.sh` читает сам перед изоляцией и восстанавливает их при возврате зоны.
+4. Запустить [`./scripts/chaos-run.sh`](scripts/chaos-run.sh) (`--method sg` по умолчанию или `--method nlb-disable`).
 
-Полный пошаговый порядок установки (все helm-команды, манифесты, проверки после установки) — в [docs/stand.md](docs/stand.md). Мониторинг (VictoriaMetrics, CNPG, Grafana, аннотации, обновление CRD) — в [docs/monitoring.md](docs/monitoring.md). Изоляция зоны (`sg`, `nlb-disable`, откат) — в [docs/zone-isolation.md](docs/zone-isolation.md).
-
-Останов: `Ctrl-C` в [`chaos-run.sh`](scripts/chaos-run.sh) снимает изоляцию, если зона уже изолирована, и восстанавливает её; [`isolate-zone.sh`](scripts/isolate-zone.sh) сам откатывает зону при ошибке или `Ctrl-C`. Вручную: остановить нагрузку и вызвать [`restore-zone.sh`](scripts/restore-zone.sh) (метод берётся из state). Ни `terraform apply`, ни выключение VM для этого не используются.
+Подробности: установка стенда — [docs/stand.md](docs/stand.md), мониторинг — [docs/monitoring.md](docs/monitoring.md), изоляция и откат (`Ctrl-C` / [`restore-zone.sh`](scripts/restore-zone.sh)) — [docs/zone-isolation.md](docs/zone-isolation.md).
 
 **Границы эксперимента**
 
