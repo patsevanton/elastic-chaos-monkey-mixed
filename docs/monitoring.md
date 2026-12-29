@@ -55,27 +55,25 @@ NLB_SUBNET_ID="$(terraform -chdir=terraform output -raw nlb_subnet_id)" envsubst
 
 ## Обновление CRD оператора VictoriaMetrics
 
-По умолчанию чарт ставит CRD оператора (`operator.victoriametrics.com/v1beta1`) из своего каталога `crds/`: helm создаёт их один раз при `install` и на `upgrade` не трогает, метаданных владения релизом у них нет. Параметр `victoria-metrics-operator.crds.plain: false` переводит CRD в шаблоны чарта, и тогда `helm upgrade` обновляет их вместе с чартом. Проверено на стенде:
+По умолчанию чарт ставит CRD оператора (`operator.victoriametrics.com/v1beta1`) из своего каталога `crds/`: helm создаёт их один раз при `install` и на `upgrade` не трогает. Штатное обновление CRD включает блок:
 
-- **свежая установка сразу с `crds.plain: false` не работает**: чарт рендерит и CRD, и кастомные ресурсы (`VMAgent`, `VMCluster`, `VMServiceScrape`, …) в одном релизе, а на момент сборки манифеста CRD ещё не зарегистрированы — `Error: unable to build kubernetes objects from release manifest: … no matches for kind "VMAgent" … ensure CRDs are installed first`;
-- **на существующем релизе `helm upgrade --set victoria-metrics-operator.crds.plain=false`** падает с `invalid ownership metadata`: CRD из `crds/` не принадлежат релизу;
-- после усыновления CRD релизу обновление работает. Один раз на кластер:
+```yaml
+victoria-metrics-operator:
+  crds:
+    upgrade:
+      enabled: true
+      forceConflicts: true
+```
 
-  ```bash
-  for crd in $(kubectl --context app get crd -o name | grep operator.victoriametrics.com); do
-    kubectl --context app label --overwrite "$crd" app.kubernetes.io/managed-by=Helm
-    kubectl --context app annotate --overwrite "$crd" \
-      meta.helm.sh/release-name=vmks meta.helm.sh/release-namespace=vmks
-  done
-  helm --kube-context app upgrade vmks \
-    oci://ghcr.io/victoriametrics/helm-charts/victoria-metrics-k8s-stack \
-    --namespace vmks --version 0.100.2 -f vmks-values.yaml \
-    --set victoria-metrics-operator.crds.plain=false
-  ```
+При `install` и `upgrade` чарт запускает pre-install/pre-upgrade хук Job (`vmks-crds-upgrade-crds`): init-контейнер `busybox` распаковывает вшитый в чарт `crd.yaml.bz2` в `/tmp/crd.yaml`, затем контейнер `kubectl` применяет CRD командой `kubectl apply --server-side --force-conflicts --filename /tmp/crd.yaml`. `forceConflicts: true` обязателен: CRD из каталога `crds/` созданы field manager `helm`, а хук применяет их от `kubectl`; без флага server-side apply падает с конфликтом владения, Job уходит в `BackoffLimitExceeded`, и `helm upgrade` откатывается на хуке. Ключ должен быть с префиксом сабчарта `victoria-metrics-operator`, иначе Helm молча игнорирует настройку.
 
-  Дальше CRD обновляются обычным `helm upgrade` (проверено: `--set victoria-metrics-operator.crds.annotations.<ключ>=<значение>` доезжает до аннотаций CRD). То же для контекста `elastic` с `vmks-elastic-values.yaml`.
+Блок добавлен в `terraform/vmks-values.yaml.tftpl` и `terraform/vmks-elastic-values.yaml.tftpl`, то есть в values обоих релизов VMKS (`app` и `elastic`). Проверено на стенде:
 
-В values-файлах стенда `crds.plain` не выставляется намеренно: иначе ломается установка с нуля.
+- **свежая установка `0.100.2` с этим блоком** проходит без ручного `kubectl apply` CRD; после неё в кластере есть CRD `vmestimators.operator.victoriametrics.com` с field manager `kubectl Apply`;
+- **переход `0.99.1 → 0.100.2`** (`helm upgrade --version 0.100.2 -f vmks-values.yaml`): в `0.99.1` был 31 CRD без `vmestimators`, после upgrade появился `vmestimators.operator.victoriametrics.com`; существующие CRD получили field manager `kubectl Apply` и обновление `helm Update`, ручного adopt не потребовалось;
+- **повторный upgrade той же версии `0.100.2`** тоже проходит через хук без конфликтов.
+
+Старый обходной путь с `victoria-metrics-operator.crds.plain: false` не нужен: свежая установка с ним ломается (CRD и кастомные ресурсы рендерятся в одном релизе, и на сборке манифеста CRD ещё не зарегистрированы), а на существующем релизе он требует ручного adopt CRD (`managed-by=Helm` и аннотации `meta.helm.sh/release-*`). В values-файлах стенда `crds.plain` не выставляется.
 
 ## Установка prometheus-elasticsearch-exporter
 
