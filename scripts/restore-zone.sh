@@ -2,6 +2,15 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+# shellcheck source=lib-yc.sh
+# shellcheck disable=SC1091
+source "$ROOT/scripts/lib-yc.sh"
+
+RESTORE_TIMEOUT="${RESTORE_TIMEOUT:-180}"
+case "$RESTORE_TIMEOUT" in
+  ''|*[!0-9]*|0) echo "RESTORE_TIMEOUT должен быть целым числом секунд больше нуля" >&2; exit 1 ;;
+esac
+
 STATE_FILE="$ROOT/.state/zone-isolate.env"
 if [ ! -f "$STATE_FILE" ]; then
   echo "нет $STATE_FILE" >&2
@@ -26,24 +35,49 @@ case "$METHOD" in
   *) echo "неизвестный метод в state: $METHOD" >&2; exit 1 ;;
 esac
 
-restore_ng() {
-  local ng="$1" sg="$2"
-  local subnets
-  subnets="$(yc managed-kubernetes node-group get "$ng" --format json | jq -r '.node_template.network_interface_specs[0].subnet_ids // [] | join(",")')"
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore SG $ng start" sg isolate "$ZONE" "$ng" start
-  if [ -n "$sg" ]; then
-    yc managed-kubernetes node-group update "$ng" --network-interface "subnets=${subnets},security-group-ids=[${sg}]"
-  else
-    yc managed-kubernetes node-group update "$ng" --network-interface "subnets=${subnets}"
+DEADLINE=$(( $(date +%s) + RESTORE_TIMEOUT ))
+log_yc "RESTORE START zone=$ZONE method=$METHOD deadline=$((DEADLINE)) call_timeout=$YC_CALL_TIMEOUT"
+
+sleep_to_deadline_or_interval() {
+  local interval="$1" now left
+  now="$(date +%s)"
+  [ "$now" -lt "$DEADLINE" ] || return 124
+  left=$((DEADLINE - now))
+  [ "$interval" -gt "$left" ] && interval="$left"
+  sleep "$interval"
+}
+
+restore_ng_prepare() {
+  local ng="$1" sg="$2" op_key="$3"
+  local json cur subnets op_id
+  json="$(ng_get "$ng")"
+  cur="$(ng_sgs "$json")"
+  subnets="$(ng_subnets "$json")"
+  if [ "$cur" = "$sg" ]; then
+    log_yc "RESTORE SKIP $ng sg=$cur уже совпадает с исходным"
+    return 0
   fi
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore SG $ng end" sg isolate "$ZONE" "$ng" end
+  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore SG $ng start" sg isolate "$ZONE" "$ng" start >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
+  op_id="$(ng_submit_async_retry "restore" "$ng" "$subnets" "$sg" "$DEADLINE")"
+  state_append "$op_key" "$op_id"
+  printf '%s' "$op_id"
+}
+
+restore_ng_finish() {
+  local ng="$1" want_sg="$2" op_id="$3"
+  if [ -n "$op_id" ]; then
+    # Новая операция update сама прерывает зависший isolate (YC возвращает
+    # старой операции ошибку multiple operations), поэтому старые op не ждём.
+    ng_wait_sg "$ng" "$want_sg" "restore $ng" "$DEADLINE" "$op_id"
+    "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore SG $ng end" sg isolate "$ZONE" "$ng" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
+  fi
 }
 
 # Возвращает 0, если зона ещё числится отключённой в disable_zone_statuses,
 # 1 — если уже включена, 2 — если состояние NLB узнать не удалось.
 zone_disabled_in_nlb() {
   local id="$1" json res
-  json="$(yc load-balancer network-load-balancer get "$id" --format json 2>/dev/null)" || return 2
+  json="$(yc_call "nlb get $id" load-balancer network-load-balancer get "$id" --format json 2>/dev/null)" || return 2
   res="$(jq -r --arg z "$ZONE" '
     (.disable_zone_statuses // .disableZoneStatuses // [])
     | any(.[]?; ((.zone // .zone_id // .zoneId) == $z))
@@ -54,7 +88,7 @@ zone_disabled_in_nlb() {
 
 enable_zone_nlb() {
   local id="$1" out rc status=0 attempt=1 rl_attempt=1
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore NLB $id start" nlb isolate "$ZONE" "$id" start
+  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore NLB $id start" nlb isolate "$ZONE" "$id" start >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
   zone_disabled_in_nlb "$id" || status=$?
   if [ "$status" -eq 1 ]; then
     # Зона вернулась сама по --duration или уже включена — это не сбой restore.
@@ -64,9 +98,17 @@ enable_zone_nlb() {
       echo "enable-zones $id: не удалось прочитать disable_zone_statuses, вызываем enable-zones" >&2
     fi
     while :; do
-      out="$(yc load-balancer network-load-balancer enable-zones --id "$id" --zones "$ZONE" 2>&1)" && rc=0 || rc=$?
+      if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+        echo "enable-zones $id: истёк общий дедлайн restore" >&2
+        return 124
+      fi
+      out="$(yc_call "nlb enable $id" load-balancer network-load-balancer enable-zones --id "$id" --zones "$ZONE")" && rc=0 || rc=$?
       if [ "$rc" -eq 0 ]; then
         break
+      fi
+      if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        echo "$out" >&2
+        return 124
       fi
       # yc 1.32.0 на уже включённой зоне возвращает Empty вместо ответа операции.
       if grep -q "unexpected response type: google.protobuf.Empty" <<<"$out"; then
@@ -78,14 +120,14 @@ enable_zone_nlb() {
       if grep -q "Operation conflicts with running operation" <<<"$out" && [ "$attempt" -lt 12 ]; then
         echo "enable-zones $id: конфликт с операцией, повтор $attempt" >&2
         attempt=$((attempt + 1))
-        sleep 5
+        sleep_to_deadline_or_interval 5 || return 124
         continue
       fi
       # YC ограничивает частоту операций на NLB; ждём и повторяем.
       if grep -q "Rate limit exceeded" <<<"$out" && [ "$rl_attempt" -lt 6 ]; then
         echo "enable-zones $id: rate limit, повтор $rl_attempt" >&2
         rl_attempt=$((rl_attempt + 1))
-        sleep 30
+        sleep_to_deadline_or_interval 30 || return 124
         continue
       fi
       local now=0
@@ -98,7 +140,7 @@ enable_zone_nlb() {
       return 1
     done
   fi
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore NLB $id end" nlb isolate "$ZONE" "$id" end
+  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: restore NLB $id end" nlb isolate "$ZONE" "$id" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
 }
 
 if [ "$METHOD" = "sg" ]; then
@@ -106,18 +148,31 @@ if [ "$METHOD" = "sg" ]; then
     echo "state неполный" >&2
     exit 1
   fi
-  pids=()
-  restore_ng "$ELASTIC_MASTER_NG" "$ELASTIC_MASTER_SG" & pids+=("$!")
-  restore_ng "$ELASTIC_DATA_NG" "$ELASTIC_DATA_SG" & pids+=("$!")
-  restore_ng "$APP_NG" "$APP_SG" & pids+=("$!")
-  fail=0
-  for p in "${pids[@]}"; do
-    if ! wait "$p"; then fail=1; fi
+
+  # Запускаем restore всех трёх node group асинхронно. Не ждём pending
+  # серверные операции isolate: YC сам прерывает их новой операцией update
+  # (multiple operations on the same target), а запоздалый isolate не может
+  # перекрыть restore, потому что новая операция уже принята после него.
+  MASTER_ROP="$(restore_ng_prepare "$ELASTIC_MASTER_NG" "$ELASTIC_MASTER_SG" ELASTIC_MASTER_RESTORE_OP)"
+  DATA_ROP="$(restore_ng_prepare "$ELASTIC_DATA_NG" "$ELASTIC_DATA_SG" ELASTIC_DATA_RESTORE_OP)"
+  APP_ROP="$(restore_ng_prepare "$APP_NG" "$APP_SG" APP_RESTORE_OP)"
+  restore_ng_finish "$ELASTIC_MASTER_NG" "$ELASTIC_MASTER_SG" "$MASTER_ROP"
+  restore_ng_finish "$ELASTIC_DATA_NG" "$ELASTIC_DATA_SG" "$DATA_ROP"
+  restore_ng_finish "$APP_NG" "$APP_SG" "$APP_ROP"
+
+  # State удаляем только после того, как исходный SG реально применён ко всем
+  # трём node group; при любом расхождении state остаётся для ручного отката.
+  for triple in "$ELASTIC_MASTER_NG|$ELASTIC_MASTER_SG" "$ELASTIC_DATA_NG|$ELASTIC_DATA_SG" "$APP_NG|$APP_SG"; do
+    ng="${triple%%|*}"; want_sg="${triple#*|}"
+    json="$(ng_get "$ng")"
+    got_sg="$(ng_sgs "$json")"
+    if [ "$got_sg" != "$want_sg" ]; then
+      log_yc "VERIFY FAILED restore $ng sg=$got_sg expected=$want_sg status=$(ng_status "$json")"
+      echo "restore $ng: SG=$got_sg, ожидался $want_sg (status=$(ng_status "$json")); state сохранён" >&2
+      exit 1
+    fi
+    log_yc "VERIFY OK restore $ng sg=$got_sg status=$(ng_status "$json")"
   done
-  if [ "$fail" -ne 0 ]; then
-    echo "один или несколько node-group update не удались" >&2
-    exit 1
-  fi
 else
   if [ -z "$NLB_TRAEFIK_ID" ] || [ -z "$NLB_VMINSERT_ID" ] \
      || [ -z "$NLB_APP_TRAEFIK_ID" ] || [ -z "$NLB_APP_PUBLIC_ID" ]; then
@@ -134,9 +189,20 @@ else
     if ! wait "$p"; then fail=1; fi
   done
   if [ "$fail" -ne 0 ]; then
-    echo "enable-zones на одном или нескольких NLB не удался" >&2
+    echo "enable-zones на одном или нескольких NLB не удался; state сохранён" >&2
     exit 1
   fi
+  for id in "$NLB_TRAEFIK_ID" "$NLB_VMINSERT_ID" "$NLB_APP_TRAEFIK_ID" "$NLB_APP_PUBLIC_ID"; do
+    status=0
+    zone_disabled_in_nlb "$id" || status=$?
+    if [ "$status" -ne 1 ]; then
+      log_yc "VERIFY FAILED restore NLB $id status=$status"
+      echo "restore NLB $id: зона всё ещё отключена или статус не прочитан (status=$status); state сохранён" >&2
+      exit 1
+    fi
+    log_yc "VERIFY OK restore NLB $id enabled"
+  done
 fi
 rm -f "$STATE_FILE"
+log_yc "RESTORE DONE zone=$ZONE method=$METHOD"
 echo "zone $ZONE restored ($METHOD)"
