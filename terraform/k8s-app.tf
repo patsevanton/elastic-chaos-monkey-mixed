@@ -76,7 +76,7 @@ resource "yandex_kubernetes_node_group" "app_a" {
     }
 
     boot_disk {
-      type = "network-hdd"
+      type = "network-ssd"
       size = 64
     }
 
@@ -121,9 +121,8 @@ resource "yandex_kubernetes_node_group" "app_f" {
     }
 
     boot_disk {
-      # В зоне f квота HDD исчерпана, загрузочный диск на SSD 32 ГиБ.
       type = "network-ssd"
-      size = 32
+      size = 64
     }
 
     scheduling_policy {
@@ -167,7 +166,7 @@ resource "yandex_kubernetes_node_group" "app_d" {
     }
 
     boot_disk {
-      type = "network-hdd"
+      type = "network-ssd"
       size = 64
     }
 

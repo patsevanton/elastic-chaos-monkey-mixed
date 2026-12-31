@@ -38,12 +38,12 @@ Elasticsearch работает в трёх зонах: три master-ноды, �
 
 | Компонент | Нода | Под | Диск |
 |---|---|---|---|
-| ES master ×3 | 2 vCPU / 4 ГБ | request/limit 1 vCPU / 2 ГБ, heap 1 ГБ | PVC 20 ГиБ SSD + загрузочный 64 ГиБ (в зоне `f` — SSD, 32 ГиБ) |
-| ES data ×6 | 4 vCPU / 16 ГБ | request 2 vCPU / limit 4 vCPU, 4 ГБ, heap 2 ГБ | PVC 50 ГиБ SSD + загрузочный 64 ГиБ (в зоне `f` — SSD, 32 ГиБ) |
-| app worker ×3 | 4 vCPU / 16 ГБ | loadgen request 10m / 32Mi, limit 200m / 128Mi | загрузочный 64 ГиБ (в зоне `f` — SSD, 32 ГиБ) |
+| ES master ×3 | 2 vCPU / 4 ГБ | request/limit 1 vCPU / 2 ГБ, heap 1 ГБ | PVC 20 ГиБ SSD + загрузочный 64 ГиБ SSD |
+| ES data ×6 | 4 vCPU / 16 ГБ | request 2 vCPU / limit 4 vCPU, 4 ГБ, heap 2 ГБ | PVC 50 ГиБ SSD + загрузочный 64 ГиБ SSD |
+| app worker ×3 | 4 vCPU / 16 ГБ | loadgen request 10m / 32Mi, limit 200m / 128Mi | загрузочный 64 ГиБ SSD |
 | loadgen | 60 реплик, мягкий spread по зонам (`maxSkew: 1`, `ScheduleAnyway`) | — | — |
 
-Загрузочные диски нод — HDD (`network-hdd`) в зонах `a` и `d`. В зоне `f` квота HDD исчерпана, поэтому там используются SSD (`network-ssd`) объёмом 32 ГиБ. PVC Elasticsearch, vmstorage, vmselect и PostgreSQL (CNPG) используют `yc-network-ssd` во всех зонах. Если понадобится больше HDD, потребуется тикет на увеличение квоты.
+Загрузочные диски нод — SSD (`network-ssd`) 64 ГиБ во всех зонах. HDD (`network-hdd`) не используется: в зоне `f` квота HDD исчерпана. PVC Elasticsearch, vmstorage, vmselect и PostgreSQL (CNPG) используют `yc-network-ssd` во всех зонах.
 
 Роли Elasticsearch разделены: узлы `master` держат только кворум, узлы `data` с ролями `data` и `ingest` хранят шарды. Для системных индексов (`.kibana*`, `.security*`, `.tasks` и других) задано `cluster.system_indices.auto_expand_replicas: 1-2` — диапазон от одной до двух реплик, чтобы у них оставались копии при потере зоны.
 
