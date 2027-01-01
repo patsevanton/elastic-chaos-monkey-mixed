@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 650" width="1040" height="650" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <g id="background">
+    <rect width="1040" height="650" fill="#f8fafc"/>
+    <rect x="24" y="24" width="992" height="602" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
+  </g>
+
+  <g id="containers">
+    <rect x="56" y="156" width="928" height="220" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="56" y="400" width="928" height="158" rx="12" fill="#fffbeb" stroke="#fde68a"/>
+    <rect x="92" y="252" width="86" height="44" rx="8" fill="#fee2e2" stroke="#fca5a5"/>
+    <rect x="92" y="326" width="274" height="28" rx="7" fill="#dbeafe" stroke="#93c5fd"/>
+    <rect x="514" y="326" width="274" height="28" rx="7" fill="#fef3c7" stroke="#fcd34d"/>
+    <rect x="794" y="326" width="86" height="28" rx="7" fill="#dcfce7" stroke="#86efac"/>
+    <rect x="92" y="450" width="86" height="32" rx="7" fill="#fef3c7" stroke="#fcd34d"/>
+    <rect x="92" y="512" width="866" height="16" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  </g>
+
+  <g id="labels">
+    <text x="56" y="70" font-size="27" font-weight="700" fill="#0f172a">Где в отчёте виден эффект сбоя</text>
+    <text x="56" y="102" font-size="14" fill="#475569">Аннотация закрывается сразу после команды, а изоляция продолжается.</text>
+    <text x="56" y="126" font-size="13" fill="#64748b">Поэтому смотреть только на окна isolate — значит пропустить основную часть события.</text>
+
+    <text x="80" y="190" font-size="17" font-weight="700" fill="#1e40af">SG · 31 декабря · шкала 0–180 с</text>
+    <text x="80" y="216" font-size="12" fill="#475569">фактическая изоляция ≈ 153 с · ошибки и unassigned видны в конце красного интервала</text>
+    <text x="135" y="280" font-size="12" font-weight="700" fill="#991b1b" text-anchor="middle">17–18 с</text>
+
+    <text x="229" y="315" font-size="11" fill="#1e40af" text-anchor="middle">isolate · начало сбоя</text>
+    <text x="229" y="345" font-size="12" font-weight="700" fill="#1e40af" text-anchor="middle">аннотации изоляции node group</text>
+    <text x="651" y="315" font-size="11" fill="#92400e" text-anchor="middle">pre restore · 60 с</text>
+    <text x="651" y="345" font-size="12" font-weight="700" fill="#92400e" text-anchor="middle">основной эффект SG</text>
+    <text x="837" y="345" font-size="11" font-weight="700" fill="#166534" text-anchor="middle">restore</text>
+
+    <text x="92" y="394" font-size="11" fill="#64748b">0 с · SG назначен</text>
+    <text x="609" y="394" font-size="11" fill="#64748b" text-anchor="middle">93 с</text>
+    <text x="794" y="394" font-size="11" fill="#166534" text-anchor="middle">153 с · restore</text>
+    <text x="956" y="394" font-size="11" fill="#64748b" text-anchor="end">180 с</text>
+
+    <text x="80" y="434" font-size="17" font-weight="700" fill="#92400e">NLB · 29 декабря</text>
+    <text x="80" y="470" font-size="12" font-weight="700" fill="#92400e">4–17 с</text>
+    <text x="196" y="470" font-size="12" fill="#78350f">окна isolate в отчёте</text>
+    <text x="514" y="470" font-size="12" fill="#78350f">остальная часть паузы не покрыта окнами событий</text>
+    <text x="92" y="548" font-size="11" fill="#64748b">0 с · disable-zones</text>
+    <text x="958" y="548" font-size="11" font-weight="700" fill="#166534" text-anchor="end">180 с · авто-возврат по nlb-hold</text>
+    <text x="956" y="592" font-size="12" fill="#64748b" text-anchor="end">Метки времени указывают фактические границы, ширина блоков условна.</text>
+  </g>
+
+  <g id="connections" fill="none">
+    <path d="M92 300H794" stroke="#dc2626" stroke-width="8" stroke-linecap="round"/>
+    <path d="M794 300V284 M886 300V318" stroke="#dc2626" stroke-width="1.5"/>
+    <path d="M92 238H886" stroke="#94a3b8" stroke-dasharray="5 5"/>
+    <path d="M92 372H886" stroke="#64748b" marker-end="url(#arrow)"/>
+    <path d="M92 520H958" stroke="#f59e0b" stroke-width="3"/>
+  </g>
+</svg>

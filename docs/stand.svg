@@ -61,13 +61,13 @@
   <text x="72" y="439" font-size="13" font-weight="700" fill="#1e40af">кластер elastic · 3 ноды</text>
   <text x="72" y="462" font-size="11.5" fill="#334155">elastic-master-a · 1× 2 vCPU / 4 ГБ</text>
   <text x="72" y="482" font-size="11.5" fill="#334155">elastic-data-a · 2× 4 vCPU / 16 ГБ</text>
-  <text x="72" y="504" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ</text>
+  <text x="72" y="504" font-size="11" fill="#475569">boot: network-ssd 64 ГиБ</text>
   <text x="72" y="522" font-size="11" fill="#64748b">preemptible · nat: false</text>
 
   <rect x="58" y="550" width="254" height="78" rx="7.29" fill="#f0fdf4" stroke="#86efac"/>
   <text x="72" y="573" font-size="13" font-weight="700" fill="#166534">кластер app · 1 нода</text>
   <text x="72" y="595" font-size="11.5" fill="#334155">app-a · 1× 4 vCPU / 16 ГБ</text>
-  <text x="72" y="615" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ · preemptible</text>
+  <text x="72" y="615" font-size="11" fill="#475569">boot: network-ssd 64 ГиБ · preemptible</text>
 
   <text x="185" y="651" font-size="11" fill="#991b1b" text-anchor="middle">подсеть размещения internal NLB</text>
 
@@ -80,13 +80,13 @@
   <text x="373" y="439" font-size="13" font-weight="700" fill="#1e40af">кластер elastic · 3 ноды</text>
   <text x="373" y="462" font-size="11.5" fill="#334155">elastic-master-d · 1× 2 vCPU / 4 ГБ</text>
   <text x="373" y="482" font-size="11.5" fill="#334155">elastic-data-d · 2× 4 vCPU / 16 ГБ</text>
-  <text x="373" y="504" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ</text>
+  <text x="373" y="504" font-size="11" fill="#475569">boot: network-ssd 64 ГиБ</text>
   <text x="373" y="522" font-size="11" fill="#64748b">preemptible · nat: false</text>
 
   <rect x="359" y="550" width="254" height="78" rx="7.29" fill="#f0fdf4" stroke="#86efac"/>
   <text x="373" y="573" font-size="13" font-weight="700" fill="#166534">кластер app · 1 нода</text>
   <text x="373" y="595" font-size="11.5" fill="#334155">app-d · 1× 4 vCPU / 16 ГБ</text>
-  <text x="373" y="615" font-size="11" fill="#475569">boot: network-hdd 64 ГиБ · preemptible</text>
+  <text x="373" y="615" font-size="11" fill="#475569">boot: network-ssd 64 ГиБ · preemptible</text>
 
   <text x="486" y="651" font-size="11" fill="#64748b" text-anchor="middle">живая зона во время изоляции</text>
 
@@ -101,15 +101,15 @@
   <text x="674" y="439" font-size="13" font-weight="700" fill="#1e40af">кластер elastic · 3 ноды</text>
   <text x="674" y="462" font-size="11.5" fill="#334155">elastic-master-f · 1× 2 vCPU / 4 ГБ</text>
   <text x="674" y="482" font-size="11.5" fill="#334155">elastic-data-f · 2× 4 vCPU / 16 ГБ</text>
-  <text x="674" y="504" font-size="11" fill="#92400e">boot: network-ssd 32 ГиБ</text>
+  <text x="674" y="504" font-size="11" fill="#92400e">boot: network-ssd 64 ГиБ</text>
   <text x="674" y="522" font-size="11" fill="#64748b">preemptible · nat: false</text>
 
   <rect x="660" y="550" width="254" height="78" rx="7.29" fill="#f0fdf4" stroke="#86efac"/>
   <text x="674" y="573" font-size="13" font-weight="700" fill="#166534">кластер app · 1 нода</text>
   <text x="674" y="595" font-size="11.5" fill="#334155">app-f · 1× 4 vCPU / 16 ГБ</text>
-  <text x="674" y="615" font-size="11" fill="#92400e">boot: network-ssd 32 ГиБ · preemptible</text>
+  <text x="674" y="615" font-size="11" fill="#92400e">boot: network-ssd 64 ГиБ · preemptible</text>
 
-  <text x="787" y="651" font-size="11" fill="#92400e" text-anchor="middle">квота HDD в зоне f исчерпана</text>
+  <text x="787" y="651" font-size="11" fill="#92400e" text-anchor="middle">HDD не используется: квота в зоне f исчерпана</text>
 
   <!-- NLB and NAT strip -->
   <rect x="44" y="684" width="884" height="96" rx="9.72" fill="#f1f5f9" stroke="#cbd5e1"/>
@@ -117,11 +117,11 @@
 
   <rect x="60" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#93c5fd"/>
   <text x="141" y="738" font-size="12" font-weight="700" fill="#1e40af" text-anchor="middle">Traefik elastic</text>
-  <text x="141" y="756" font-size="10.5" fill="#475569" text-anchor="middle">internal NLB · entrypoint web</text>
+  <text x="141" y="756" font-size="10.5" fill="#475569" text-anchor="middle">NLB elastic · web :80</text>
 
   <rect x="232" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#86efac"/>
   <text x="313" y="738" font-size="12" font-weight="700" fill="#166534" text-anchor="middle">Traefik app</text>
-  <text x="313" y="756" font-size="10.5" fill="#475569" text-anchor="middle">internal NLB · entrypoint web</text>
+  <text x="313" y="756" font-size="10.5" fill="#475569" text-anchor="middle">NLB app · web :80</text>
 
   <rect x="404" y="718" width="162" height="48" rx="6.48" fill="#ffffff" stroke="#86efac"/>
   <text x="485" y="738" font-size="12" font-weight="700" fill="#166534" text-anchor="middle">vminsert-nlb</text>

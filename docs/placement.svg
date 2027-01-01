@@ -10,11 +10,11 @@
   <rect x="696.6" y="94" width="238.95" height="726" rx="11.34" fill="#ffffff" stroke="#dbe3ee"/>
 
   <text x="313.88" y="128" font-size="16" font-weight="700" fill="#991b1b" text-anchor="middle">ru-central1-a</text>
-  <text x="313.88" y="149" font-size="12" fill="#991b1b" text-anchor="middle">4 узла · boot HDD · цель chaos</text>
+  <text x="313.88" y="149" font-size="12" fill="#991b1b" text-anchor="middle">4 узла · только SSD · цель chaos</text>
   <text x="564.98" y="128" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">ru-central1-d</text>
-  <text x="564.98" y="149" font-size="12" fill="#64748b" text-anchor="middle">4 узла · boot HDD</text>
+  <text x="564.98" y="149" font-size="12" fill="#64748b" text-anchor="middle">4 узла · только SSD</text>
   <text x="816.08" y="128" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">ru-central1-f</text>
-  <text x="816.08" y="149" font-size="12" fill="#92400e" text-anchor="middle">4 узла · boot SSD</text>
+  <text x="816.08" y="149" font-size="12" fill="#92400e" text-anchor="middle">4 узла · только SSD</text>
 
   <!-- Row dividers -->
   <line x1="194.4" y1="168" x2="935.55" y2="168" stroke="#e2e8f0"/>
