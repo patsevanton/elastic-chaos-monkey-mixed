@@ -173,6 +173,9 @@ sleep_to_deadline_or_interval() {
 
 apply_isolation_sg() {
   local ng="$1" subnets="$2" op_key="$3" op_id=""
+  # Аннотация isolate остаётся открытой до фактического restore (#78):
+  # end-аннотацию и запись end в chaos-events.tsv ставит restore-zone.sh.
+  log_chaos_event sg "$ZONE" "$ng" start
   "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate SG $ng start" sg isolate "$ZONE" "$ng" start >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
   op_id="$(ng_submit_async_retry "isolate" "$ng" "$subnets" "$SG_ID" "$DEADLINE")" || return $?
   if [ -z "$op_id" ] || [ "$op_id" = "null" ]; then
@@ -185,6 +188,7 @@ apply_isolation_sg() {
 
 disable_zone_nlb() {
   local id="$1" out rc attempt=1 rl_attempt=1
+  log_chaos_event nlb "$ZONE" "$id" start
   "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate NLB $id start" nlb isolate "$ZONE" "$id" start >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
   while :; do
     if [ "$(date +%s)" -ge "$DEADLINE" ]; then
@@ -219,7 +223,6 @@ disable_zone_nlb() {
     echo "$out" >&2
     return 1
   done
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate NLB $id end" nlb isolate "$ZONE" "$id" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
 }
 
 if [ "$METHOD" = "sg" ]; then
@@ -233,11 +236,8 @@ if [ "$METHOD" = "sg" ]; then
   # RECONCILING), пока пустой SG не вернут; поэтому изоляция считается
   # завершённой, когда node-group get подтверждает SG на всех трёх группах.
   ng_wait_sg "$MASTER_NG" "$SG_ID" "isolate $MASTER_NG" "$DEADLINE" "$MASTER_OP"
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate SG $MASTER_NG end" sg isolate "$ZONE" "$MASTER_NG" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
   ng_wait_sg "$DATA_NG" "$SG_ID" "isolate $DATA_NG" "$DEADLINE" "$DATA_OP"
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate SG $DATA_NG end" sg isolate "$ZONE" "$DATA_NG" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
   ng_wait_sg "$APP_NG" "$SG_ID" "isolate $APP_NG" "$DEADLINE" "$APP_OP"
-  "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate SG $APP_NG end" sg isolate "$ZONE" "$APP_NG" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
   log_yc "VERIFY isolate $MASTER_NG,$DATA_NG,$APP_NG sg=$SG_ID"
 else
   echo "isolate $ZONE method=nlb-disable hold=${HOLD_MIN}m nlb=$NLB_TRAEFIK_ID,$NLB_VMINSERT_ID,$NLB_APP_TRAEFIK_ID,$NLB_APP_PUBLIC_ID"

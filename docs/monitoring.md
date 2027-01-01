@@ -20,7 +20,19 @@
 
 ## Аннотации Grafana
 
-Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; аннотации изоляции ставятся с тегом `sg` или `nlb`).
+Изоляция отмечается аннотациями в Grafana (`scripts/annotate-grafana.sh`, `POST /api/annotations`, basic-auth `admin` + secret `vmks-grafana`). `isolate-zone.sh`/`restore-zone.sh` ставят пару start/end на каждую изменяемую node group (тег `sg`) или каждый NLB (тег `nlb`). Аннотация `isolate … start` ставится в начале воздействия, а `isolate … end` — в `restore-zone.sh` в момент фактического восстановления; параллельно фактические интервалы пишутся в `.state/chaos-events.tsv`, и `collect-chaos-report.sh` строит окно `isolate` по ним (аннотации — запасной вариант для старых прогонов). Теги события: `sg`/`nlb`, `isolate`, зона, scope (node group или id NLB), `start`/`end`. `collect-chaos-report.sh` различает kind `sg` и `nlb` в `windows.tsv`, `make-chaos-report.sh` выводит их отдельными разделами с одинаковым набором `effect_metrics`. Дашборды (`cilium-node-latency`, `elasticsearch-cluster`, `elastic-loadgen-app`, `goldpinger`) показывают их слоем «Chaos» (фильтр по тегам `chaos`, `sg`, `nlb`; аннотации изоляции ставятся с тегом `sg` или `nlb`).
+
+## Отчёт, сверка документов и проверка по ID
+
+После прогона `RUN_FROM=<epoch> ZONES=ru-central1-a ./scripts/collect-chaos-report.sh` собирает окна событий и метрики, затем сам вызывает `scripts/make-chaos-report.sh`. Фактические интервалы изоляции берутся из `.state/chaos-events.tsv` (строки `epoch<TAB>kind<TAB>zone<TAB>scope<TAB>phase<TAB>iso_time`), которые пишут `isolate-zone.sh` и `restore-zone.sh`; аннотации Grafana остаются запасным вариантом для старых прогонов. Для сверки сохранности `collect-chaos-report.sh` пишет `.state/chaos-report-<дата>/conservation.tsv` с приростами `loadgen_bulk_ok_total` и `es_docs_load` на интервале событий, а `make-chaos-report.sh` выводит их в разделе «Сверка `bulk_ok` с `_count` индекса `load`».
+
+Проверка конкретных документов по ID:
+
+```bash
+./scripts/verify-load-ids.sh --since-time 2027-01-01T00:00:00Z
+```
+
+Скрипт читает строки `id <id>`, которые loadgen печатает для каждого подтверждённого `bulk`, проверяет ID в индексе `load` через `_mget` батчами и сравнивает число уникальных ID с `_count`; результат пишется в `.state/verify-load-ids.tsv` (`logged_ids`, `unique_ids`, `duplicate_lines`, `found`, `missing`, `es_count`). В логах loadgen ID есть только для подтверждённых приложением bulk, поэтому дубли и «записанные при неоднозначном таймауте» по ним не измеряются — для этого нужен журнал попыток в самом loadgen (issue #75).
 
 ## Установка VictoriaMetrics
 

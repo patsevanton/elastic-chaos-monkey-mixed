@@ -31,11 +31,14 @@ expr_of() {
     bulk_p99_s)            echo "histogram_quantile(0.99, sum(rate(loadgen_bulk_duration_seconds_bucket[${RATE}])) by (le))" ;;
     search_p99_s)          echo "histogram_quantile(0.99, sum(rate(loadgen_search_duration_seconds_bucket[${RATE}])) by (le))" ;;
     es_unassigned)         echo 'sum(elasticsearch_cluster_health_unassigned_shards{cluster_name="elastic"})' ;;
+    es_initializing)       echo 'sum(elasticsearch_cluster_health_initializing_shards{cluster_name="elastic"})' ;;
+    es_relocating)         echo 'sum(elasticsearch_cluster_health_relocating_shards{cluster_name="elastic"})' ;;
     es_health_red)         echo 'max(elasticsearch_cluster_health_status{cluster_name="elastic",color="red"})' ;;
     es_nodes)              echo 'sum(elasticsearch_cluster_health_number_of_nodes{cluster_name="elastic"})' ;;
     es_queue)              echo 'sum(elasticsearch_thread_pool_queue_count{cluster_name="elastic"})' ;;
     es_pending)           echo 'sum(elasticsearch_cluster_health_number_of_pending_tasks{cluster_name="elastic"})' ;;
-    es_docs_load)         echo 'sum(elasticsearch_indices_docs_primary{cluster_name="elastic",index="load"})' ;;
+    es_rejected_rps)       echo "sum(rate(elasticsearch_thread_pool_rejected_count{cluster_name=\"elastic\"}[${RATE}]))" ;;
+    es_docs_load)         echo 'sum(max by (name) (elasticsearch_indices_docs_primary{cluster_name="elastic",index="load"}))' ;;
     es_index_ms)         echo "1000 * sum(rate(elasticsearch_indices_indexing_index_time_seconds_total{cluster_name=\"elastic\"}[${RATE}])) / clamp_min(sum(rate(elasticsearch_indices_indexing_index_total{cluster_name=\"elastic\"}[${RATE}])), 1)" ;;
     es_search_ms)         echo "1000 * sum(rate(elasticsearch_indices_search_query_time_seconds{cluster_name=\"elastic\"}[${RATE}])) / clamp_min(sum(rate(elasticsearch_indices_search_query_total{cluster_name=\"elastic\"}[${RATE}])), 1)" ;;
     goldpinger_unhealthy) echo 'sum(goldpinger_nodes_health_total{status="unhealthy"})' ;;
@@ -55,10 +58,13 @@ dashboard_panel() {
     bulk_p99_s)           echo "elastic-loadgen-app|elastic-loadgen-app|Bulk latency (p50/p90/p99)" ;;
     search_p99_s)         echo "elastic-loadgen-app|elastic-loadgen-app|Search latency (p50/p90/p99)" ;;
     es_unassigned)        echo "elasticsearch-cluster|elasticsearch-cluster|unassigned shards" ;;
+    es_initializing)      echo "elasticsearch-cluster|elasticsearch-cluster|unassigned / initializing / relocating shards" ;;
+    es_relocating)        echo "elasticsearch-cluster|elasticsearch-cluster|unassigned / initializing / relocating shards" ;;
     es_health_red)        echo "elasticsearch-cluster|elasticsearch-cluster|cluster health: red / yellow" ;;
     es_nodes)             echo "elasticsearch-cluster|elasticsearch-cluster|number of nodes" ;;
     es_queue)             echo "elasticsearch-cluster|elasticsearch-cluster|thread pool: в очереди (по пулам indexing/search)" ;;
     es_pending)           echo "elasticsearch-cluster|elasticsearch-cluster|pending tasks (master queue)" ;;
+    es_rejected_rps)      echo "elasticsearch-cluster|elasticsearch-cluster|thread pool: rejections (ops/s)" ;;
     es_docs_load)         echo "elasticsearch-cluster|elasticsearch-cluster|documents (всего первичных)" ;;
     es_index_ms)          echo "elasticsearch-cluster|elasticsearch-cluster|indexing время (ms/операцию)" ;;
     es_search_ms)         echo "elasticsearch-cluster|elasticsearch-cluster|search: query + fetch время (ms/операцию)" ;;
@@ -74,8 +80,8 @@ dashboard_panel() {
 # и график гарантированно покрывают текст.
 effect_metrics() {
   echo "bulk_err_pct search_err_pct bulk_ok_rps search_ok_rps bulk_p99_s search_p99_s \
-es_unassigned es_health_red es_nodes es_queue es_pending es_docs_load es_index_ms es_search_ms \
-goldpinger_unhealthy cilium_max_s"
+es_unassigned es_initializing es_relocating es_health_red es_nodes es_queue es_pending \
+es_rejected_rps es_docs_load es_index_ms es_search_ms goldpinger_unhealthy cilium_max_s"
 }
 
 epoch() { date -u -d "$1" +%s; }
@@ -151,8 +157,11 @@ label_for() {
   echo "## Методика"
   echo
   echo "Скрипт \`scripts/collect-chaos-report.sh\` забирает из Grafana аннотации прогона с тегами \`sg\` и \`nlb\`"
-  echo "(isolate/restore пустого SG по node group или disable-zones/enable-zones на NLB), для каждой"
-  echo "запрашивает в VictoriaMetrics метрики эффекта и считает \`pre\`-окно (равное событию, непосредственно перед ним)"
+  echo "(isolate/restore пустого SG по node group или disable-zones/enable-zones на NLB). Окно \`isolate\`"
+  echo "строится по фактическому интервалу из \`.state/chaos-events.tsv\`: \`isolate-zone.sh\` пишет start,"
+  echo "\`restore-zone.sh\` — end в момент фактического восстановления, а аннотация isolate остаётся открытой"
+  echo "до restore; пары start/end из аннотаций — запасной вариант для старых прогонов. Для каждого события"
+  echo "скрипт запрашивает в VictoriaMetrics метрики эффекта и считает \`pre\`-окно (равное событию, непосредственно перед ним)"
   echo "и \`event\`-окно. Порог «существенное изменение» не задан — значение трактуется по форме кривой, как в README."
   echo
   echo "Колонка **Дашборд → панель** указывает, в каком дашборде и на какой панели видна метрика события;"
@@ -189,6 +198,20 @@ label_for() {
   echo "## Ключевые находки"
   echo
   echo "_Заполняет AI по \`analysis.tsv\` и графикам: основной вклад изоляции, связность, сохранность данных._"
+  echo
+  echo "## Сверка \`bulk_ok\` с \`_count\` индекса \`load\`"
+  echo
+  if [ -f "$OUT_DIR/conservation.tsv" ] && [ "$(wc -l < "$OUT_DIR/conservation.tsv")" -gt 1 ]; then
+    echo "| Метрика | Первое значение | Последнее значение | Прирост |"
+    echo "|---|---|---|---|"
+    tail -n +2 "$OUT_DIR/conservation.tsv" | while IFS=$'\t' read -r metric _fts first _lts last delta; do
+      printf "| \`%s\` | %s | %s | %s |\n" "$metric" "$first" "$last" "$delta"
+    done
+    echo
+    echo "Прирост \`loadgen_bulk_ok_total\` — подтверждённые приложением документы; прирост \`es_docs_load\` — первичные документы индекса \`load\` по экспортёру. Расхождение может быть вызвано задержкой скрейпа на границах окна и не доказывает потерю документов."
+  else
+    echo "_Нет данных \`conservation.tsv\` — сверка не собрана._"
+  fi
   echo
   echo "## Замечания к качеству данных"
   echo

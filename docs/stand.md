@@ -81,7 +81,7 @@ Chart **43.3.0**, 3 реплики. На каждом кластере два Se
 8. **ECK 3.6.0** в `elastic`: оператор, затем манифесты ECK и Kibana. `apply-eck.sh` можно применять повторно — при неизменных `nodeSets` это no-op.
 
    ```bash
-   helm --kube-context elastic upgrade --install elastic-operator elastic/eck-operator \
+   helm --kube-context elastic upgrade --install elastic-operator oci://docker.elastic.co/eck-charts/eck-operator \
      --namespace elastic-system --create-namespace --version 3.6.0 --set replicaCount=3
    ./scripts/apply-eck.sh
    ```

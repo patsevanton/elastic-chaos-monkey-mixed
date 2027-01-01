@@ -11,6 +11,7 @@
 YC_CALL_TIMEOUT="${YC_CALL_TIMEOUT:-60}"
 YC_POLL_INTERVAL="${YC_POLL_INTERVAL:-5}"
 YC_LOG="${YC_LOG:-$ROOT/.state/yc-calls.log}"
+CHAOS_EVENTS_FILE="${CHAOS_EVENTS_FILE:-$ROOT/.state/chaos-events.tsv}"
 
 case "$YC_CALL_TIMEOUT" in
   ''|*[!0-9]*|0) echo "YC_CALL_TIMEOUT должен быть целым числом секунд больше нуля" >&2; exit 1 ;;
@@ -22,6 +23,18 @@ mkdir -p "$(dirname "$YC_LOG")" "$ROOT/.state"
 
 log_yc() {
   printf '%s %s\n' "$(date -u +%FT%TZ)" "$*" >> "$YC_LOG"
+}
+
+# Журнал фактических интервалов воздействия для отчёта (#78).
+# Строки: epoch<TAB>kind<TAB>zone<TAB>scope<TAB>phase<TAB>iso_time,
+# phase = start|end. collect-chaos-report.sh строит окно event по паре
+# start/end из этого файла, а аннотации Grafana остаются для навигации.
+log_chaos_event() {
+  local kind="$1" zone="$2" scope="$3" phase="$4" epoch="${5:-$(date +%s)}"
+  mkdir -p "$(dirname "$CHAOS_EVENTS_FILE")"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$epoch" "$kind" "$zone" "$scope" "$phase" "$(date -u -d "@$epoch" +%FT%TZ)" \
+    >> "$CHAOS_EVENTS_FILE"
 }
 
 # yc_call <метка> <аргументы yc...>

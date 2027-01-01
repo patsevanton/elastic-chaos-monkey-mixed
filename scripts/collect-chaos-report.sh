@@ -73,13 +73,54 @@ awk -F'\t' '
       for (i = 1; i <= n; i++) printf "%s\t%s\t%s\t%s\t%s\t%s\n", b[1], b[2], b[3], b[4], st[k, i], en[k, i]
     }
   }
-' "$OUT_DIR/events.sorted" > "$OUT_DIR/events_windows.tsv"
+' "$OUT_DIR/events.sorted" > "$OUT_DIR/events_windows.tsv.annotations"
+
+# --- фактические интервалы изоляции из .state/chaos-events.tsv (#78) ---
+# Приоритет у фактических времён start/end, которые пишут isolate-zone.sh и
+# restore-zone.sh: isolate-аннотация остаётся открытой до restore, поэтому
+# окно event покрывает всё время воздействия, а не только применение SG/NLB.
+ACTUAL_EVENTS="${CHAOS_EVENTS_FILE:-$ROOT/.state/chaos-events.tsv}"
+: > "$OUT_DIR/events_windows.tsv.actual"
+if [ -f "$ACTUAL_EVENTS" ]; then
+  awk -F'\t' -v from="${RUN_FROM:-0}" -v to="${RUN_TO:-$NOW}" '
+    $5 == "start" { k = $2 SUBSEP $3 SUBSEP $4; sc[k]++; st[k, sc[k]] = $1 }
+    $5 == "end"   { k = $2 SUBSEP $3 SUBSEP $4; ec[k]++; en[k, ec[k]] = $1 }
+    END {
+      for (k in sc) {
+        n = sc[k]; if (ec[k] < n) n = ec[k]
+        split(k, b, SUBSEP)
+        for (i = 1; i <= n; i++) {
+          s = st[k, i]; e = en[k, i]
+          if (s >= from && s <= to)
+            printf "%s\t%s\t%s\tisolate\t%s\t%s\n", b[1], b[2], b[3], s, e
+        }
+      }
+    }
+  ' "$ACTUAL_EVENTS" | sort -n -k5,5 > "$OUT_DIR/events_windows.tsv.actual"
+fi
+
+if [ -s "$OUT_DIR/events_windows.tsv.actual" ]; then
+  # Фактические isolate-окна заменяют пару start/end из аннотаций для тех же
+  # (kind, zone, scope); restore-окна и старые аннотации без факта остаются.
+  awk -F'\t' '
+    FNR == NR { key = $1 SUBSEP $2 SUBSEP $3; actual[key] = 1; print; next }
+    {
+      key = $1 SUBSEP $2 SUBSEP $3
+      if ($4 == "isolate" && (key in actual)) next
+      print
+    }
+  ' "$OUT_DIR/events_windows.tsv.actual" "$OUT_DIR/events_windows.tsv.annotations" \
+    > "$OUT_DIR/events_windows.tsv"
+else
+  cp "$OUT_DIR/events_windows.tsv.annotations" "$OUT_DIR/events_windows.tsv"
+fi
 
 # --- метрики эффекта (все агрегированы в одну серию) ---
 METRICS="$(cat <<EOF
 bulk_err_pct|100 * sum(rate(loadgen_bulk_err_total[${RATE}])) / clamp_min(sum(rate(loadgen_bulk_ok_total[${RATE}])) + sum(rate(loadgen_bulk_err_total[${RATE}])), 1)
 search_err_pct|100 * sum(rate(loadgen_search_err_total[${RATE}])) / clamp_min(sum(rate(loadgen_search_ok_total[${RATE}])) + sum(rate(loadgen_search_err_total[${RATE}])), 1)
 bulk_ok_rps|sum(rate(loadgen_bulk_ok_total[${RATE}]))
+bulk_ok_total|sum(loadgen_bulk_ok_total)
 search_ok_rps|sum(rate(loadgen_search_ok_total[${RATE}]))
 bulk_p50_s|histogram_quantile(0.50, sum(rate(loadgen_bulk_duration_seconds_bucket[${RATE}])) by (le))
 bulk_p99_s|histogram_quantile(0.99, sum(rate(loadgen_bulk_duration_seconds_bucket[${RATE}])) by (le))
@@ -91,7 +132,7 @@ es_nodes|sum(elasticsearch_cluster_health_number_of_nodes{cluster_name="elastic"
 es_unassigned|sum(elasticsearch_cluster_health_unassigned_shards{cluster_name="elastic"})
 es_initializing|sum(elasticsearch_cluster_health_initializing_shards{cluster_name="elastic"})
 es_relocating|sum(elasticsearch_cluster_health_relocating_shards{cluster_name="elastic"})
-es_docs_load|sum(elasticsearch_indices_docs_primary{cluster_name="elastic",index="load"})
+es_docs_load|sum(max by (name) (elasticsearch_indices_docs_primary{cluster_name="elastic",index="load"}))
 es_rejected_rps|sum(rate(elasticsearch_thread_pool_rejected_count{cluster_name="elastic"}[${RATE}]))
 es_queue|sum(elasticsearch_thread_pool_queue_count{cluster_name="elastic"})
 es_pending|sum(elasticsearch_cluster_health_number_of_pending_tasks{cluster_name="elastic"})
@@ -217,9 +258,45 @@ while IFS=$'\t' read -r idx kind zone scope action start end pre_start pre_end; 
   analyze_file "$idx" "$kind" "$zone" "$scope" "$action" "$f" >> "$ANALYSIS"
 done < "$OUT_DIR/windows.tsv"
 
+# --- сверка подтверждённых bulk с числом первичных документов индекса load (#75) ---
+# Считаем прирост loadgen_bulk_ok_total и es_docs_load на общем интервале
+# событий (от первого pre-окна до конца последнего event-окна). Расхождение
+# возможно из-за задержки скрейпа на границах и не означает потерю данных
+# само по себе — см. оговорку в отчёте.
+REC_FROM="" REC_TO=""
+while IFS=$'\t' read -r _idx _kind _zone _scope _action _start _end _pre_start _pre_end; do
+  [ "$_idx" = "idx" ] && continue
+  [ -z "${_pre_start:-}" ] && continue
+  s="$(date -u -d "$_pre_start" +%s)"
+  e="$(date -u -d "$_end" +%s)"
+  [ -z "$REC_FROM" ] || [ "$s" -lt "$REC_FROM" ] && REC_FROM="$s"
+  [ -z "$REC_TO" ] || [ "$e" -gt "$REC_TO" ] && REC_TO="$e"
+done < "$OUT_DIR/windows.tsv"
+printf 'metric\tfirst_ts\tfirst\tlast_ts\tlast\tdelta\n' > "$OUT_DIR/conservation.tsv"
+if [ -n "$REC_FROM" ] && [ -n "$REC_TO" ] && [ "$REC_TO" -gt "$REC_FROM" ]; then
+  resp="$(batch_query "$REC_FROM" "$REC_TO")" || resp=""
+  printf '%s\n' "$resp" | awk -F'\t' '
+    $1 == "bulk_ok_total" || $1 == "es_docs_load" {
+      m = $1; ts = $2 + 0; v = $3 + 0
+      if (!(m in seen) || ts < first_ts[m]) { first_ts[m] = ts; first[m] = v }
+      if (!(m in seen) || ts > last_ts[m]) { last_ts[m] = ts; last[m] = v }
+      seen[m] = 1
+    }
+    END {
+      split("bulk_ok_total es_docs_load", order, " ")
+      for (i = 1; i <= 2; i++) {
+        m = order[i]
+        if (m in seen)
+          printf "%s\t%d\t%.0f\t%d\t%.0f\t%.0f\n", m, first_ts[m], first[m], last_ts[m], last[m], last[m] - first[m]
+      }
+    }
+  ' >> "$OUT_DIR/conservation.tsv"
+fi
+
 echo "сырые данные: $OUT_DIR"
 echo "окна: $OUT_DIR/windows.tsv"
 echo "анализ: $ANALYSIS"
+echo "сверка: $OUT_DIR/conservation.tsv"
 
 # --- markdown-отчёт с таблицами и ссылками на графики (детерминированно) ---
 RUN_DATE="$RUN_DATE" OUT_DIR="$OUT_DIR" ZONES="$ZONES" "$ROOT/scripts/make-chaos-report.sh"
