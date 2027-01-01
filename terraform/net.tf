@@ -47,4 +47,3 @@ resource "yandex_vpc_subnet" "elastic_chaos_d" {
   network_id     = yandex_vpc_network.elastic_chaos.id
   route_table_id = yandex_vpc_route_table.rt.id
 }
-

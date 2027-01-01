@@ -12,5 +12,4 @@ locals {
   traefik_elastic_public_ip = yandex_vpc_address.traefik_elastic_public.external_ipv4_address[0].address
   traefik_elastic_ip        = yandex_vpc_address.traefik.internal_ipv4_address[0].address
   traefik_app_ip            = yandex_vpc_address.traefik_app.internal_ipv4_address[0].address
-  vminsert_ip               = yandex_vpc_address.vminsert.internal_ipv4_address[0].address
 }
