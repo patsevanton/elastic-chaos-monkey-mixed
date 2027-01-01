@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 580" width="1040" height="580" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <linearGradient id="barBlue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1d4ed8"/>
+      <stop offset="1" stop-color="#60a5fa"/>
+    </linearGradient>
+    <linearGradient id="barGreen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#15803d"/>
+      <stop offset="1" stop-color="#4ade80"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <rect width="1040" height="580" fill="#f8fafc"/>
+    <rect x="24" y="24" width="992" height="532" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
+  </g>
+
+  <g id="containers">
+    <rect x="56" y="150" width="600" height="300" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+    <rect x="686" y="150" width="298" height="300" rx="12" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <rect x="56" y="480" width="928" height="64" rx="10" fill="#fffbeb" stroke="#fde68a"/>
+  </g>
+
+  <g id="nodes">
+    <rect x="88" y="211" width="450" height="40" rx="7" fill="url(#barBlue)"/>
+    <rect x="88" y="293" width="421" height="40" rx="7" fill="url(#barGreen)"/>
+  </g>
+
+  <g id="labels">
+    <text x="56" y="70" font-size="27" font-weight="700" fill="#0f172a">Документы и подтверждения записи</text>
+    <text x="56" y="102" font-size="14" fill="#475569">Штатный SG-прогон 31 декабря: _count индекса load и loadgen_bulk_ok_total.</text>
+    <text x="56" y="126" font-size="13" fill="#64748b">Показан прирост за прогон, а не абсолютное число документов во всех индексах.</text>
+
+    <text x="84" y="184" font-size="15" font-weight="700" fill="#0f172a">Прирост за прогон</text>
+    <text x="84" y="235" font-size="13" fill="#334155">_count индекса load</text>
+    <text x="84" y="317" font-size="13" fill="#334155">loadgen_bulk_ok_total</text>
+    <text x="84" y="392" font-size="12" fill="#64748b">0</text>
+    <text x="245" y="392" font-size="12" fill="#64748b">100 000</text>
+    <text x="412" y="392" font-size="12" fill="#64748b">200 000</text>
+    <text x="608" y="392" font-size="12" fill="#64748b" text-anchor="end">300 000</text>
+
+    <text x="538" y="235" font-size="16" font-weight="700" fill="#1e40af" text-anchor="end">+252 878</text>
+    <text x="509" y="317" font-size="16" font-weight="700" fill="#166534" text-anchor="end">+236 322</text>
+
+    <text x="708" y="184" font-size="16" font-weight="700" fill="#166534">До и после</text>
+    <text x="708" y="220" font-size="13" fill="#475569">_count · первичные документы</text>
+    <text x="708" y="250" font-size="20" font-weight="700" fill="#0f172a">1 362 205 → 1 615 083</text>
+    <text x="708" y="294" font-size="13" fill="#475569">bulk ok · успешные запросы</text>
+    <text x="708" y="324" font-size="20" font-weight="700" fill="#0f172a">1 163 888 → 1 400 210</text>
+    <text x="708" y="372" font-size="13" fill="#166534">Оба счётчика росли монотонно.</text>
+    <text x="708" y="402" font-size="13" fill="#166534">Потерь документов не выявлено.</text>
+    <text x="708" y="438" font-size="12" fill="#475569">60 / 60 loadgen Ready после прогона</text>
+
+    <text x="80" y="508" font-size="13" font-weight="700" fill="#92400e">Не сверка «запрос = документ»: расхождение ~16,5 тыс.</text>
+    <text x="80" y="532" font-size="12" fill="#78350f">Объясняется задержкой скрейпа; автоматической сверки нет, до и после сравнено вручную.</text>
+  </g>
+
+  <g id="connections">
+    <path d="M88 372H616 M88 372V382 M249 372V382 M415 372V382 M616 372V382" fill="none" stroke="#94a3b8"/>
+  </g>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 640" width="1040" height="640" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1f5f9"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <rect width="1040" height="640" fill="#f8fafc"/>
+    <rect x="24" y="24" width="992" height="592" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
+  </g>
+
+  <g id="containers">
+    <rect x="56" y="150" width="290" height="288" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+    <rect x="376" y="150" width="290" height="288" rx="12" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <rect x="696" y="150" width="288" height="288" rx="12" fill="#fffbeb" stroke="#fde68a"/>
+    <rect x="56" y="474" width="928" height="122" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+  </g>
+
+  <g id="labels">
+    <text x="56" y="70" font-size="27" font-weight="700" fill="#0f172a">Кворум, шарды и доступность узлов</text>
+    <text x="56" y="102" font-size="14" fill="#475569">Отказ зоны не уронил кластер: после штатного SG-прогона он сам стал green.</text>
+    <text x="56" y="126" font-size="13" fill="#b45309">es_nodes — сумма по доступным экспортёрам: её падение не равно числу остановленных узлов.</text>
+
+    <text x="80" y="184" font-size="16" font-weight="700" fill="#1e40af">Кворум master</text>
+    <text x="80" y="226" font-size="34" font-weight="700" fill="#0f172a">2 / 3</text>
+    <text x="80" y="258" font-size="15" fill="#334155">остаются на связи</text>
+    <text x="80" y="292" font-size="13" fill="#475569">зоны d и f · зона a изолирована</text>
+    <text x="80" y="328" font-size="13" fill="#475569">SG и NLB: кворум сохраняется</text>
+    <text x="80" y="360" font-size="13" fill="#475569">Пересоздание VM не требовалось</text>
+    <text x="80" y="402" font-size="13" font-weight="700" fill="#166534">Кластер остался управляемым</text>
+
+    <text x="400" y="184" font-size="16" font-weight="700" fill="#166534">SG 31 декабря · 153 с</text>
+    <text x="400" y="220" font-size="14" fill="#334155">unassigned · максимум</text>
+    <text x="400" y="258" font-size="34" font-weight="700" fill="#92400e">90</text>
+    <text x="460" y="258" font-size="15" fill="#475569">шардов</text>
+    <text x="650" y="258" font-size="14" font-weight="700" fill="#166534" text-anchor="end">red → green</text>
+    <text x="400" y="302" font-size="13" fill="#475569">es_nodes: 27 → 12 → 27</text>
+    <text x="400" y="332" font-size="13" fill="#475569">goldpinger health: 0 → 1</text>
+    <text x="400" y="382" font-size="14" font-weight="700" fill="#166534">0 unassigned к 14:34:37Z</text>
+    <text x="400" y="412" font-size="12" fill="#64748b">9 узлов ES · green · без reroute</text>
+
+    <text x="720" y="184" font-size="16" font-weight="700" fill="#92400e">Другие сценарии</text>
+    <text x="720" y="220" font-size="14" font-weight="700" fill="#0f172a">NLB · 29 декабря</text>
+    <text x="720" y="248" font-size="13" fill="#475569">unassigned 0 · red 0</text>
+    <text x="720" y="276" font-size="13" fill="#475569">es_nodes 18–27 при сбое vminsert</text>
+    <text x="720" y="326" font-size="14" font-weight="700" fill="#991b1b">SG аварийный · 29 декабря</text>
+    <text x="720" y="354" font-size="13" fill="#475569">unassigned до 60 · red на части окна</text>
+    <text x="720" y="382" font-size="13" fill="#475569">es_nodes 8–23 · возврат ≈ 2 мин</text>
+
+    <text x="80" y="496" font-size="14" font-weight="700" fill="#0f172a">Почему red не означает потерю документов</text>
+    <text x="80" y="526" font-size="13" fill="#334155">red может относиться к системному индексу; в аварийном прогоне шарды load остались назначенными.</text>
+    <text x="80" y="558" font-size="13" fill="#334155">es_nodes и es_docs_load падают при потере скрейпа зоны a или доставки через vminsert.</text>
+    <text x="960" y="594" font-size="12" fill="#64748b" text-anchor="end">Итог сверяется по абсолютным окнам, здоровью кластера и счётчикам документов.</text>
+  </g>
+</svg>
