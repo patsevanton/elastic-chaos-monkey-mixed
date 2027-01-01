@@ -360,4 +360,3 @@ output "zone_isolation_sg_id" {
   description = "ID пустого Security Group для изоляции зоны"
   value       = yandex_vpc_security_group.zone_isolation.id
 }
-

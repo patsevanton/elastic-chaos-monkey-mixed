@@ -1,0 +1,108 @@
+---
+# Локальные хуки: shellcheck, yamllint, tflint, hadolint, actionlint, gitleaks,
+# terraform и gofmt уже стоят на машине, поэтому версии не дублируются.
+#
+# Установка:
+#   pre-commit install
+#   pre-commit run --all-files
+#
+# Полная проверка истории на секреты (вручную, не на каждый коммит):
+#   pre-commit run --hook-stage manual gitleaks-history
+#
+# Проверка манифестов с helm, kubeconform, yamllint и сетью (вручную):
+#   pre-commit run --hook-stage manual validate-manifests
+minimum_pre_commit_version: "3.0.0"
+
+repos:
+  # Гигиена файлов: этих утилит на машине нет, поэтому берём официальный репозиторий.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: ^loadgen/chart/templates/
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: local
+    hooks:
+      # Секреты: заблокировать коммит, если в индексе есть токен или ключ.
+      - id: gitleaks-staged
+        name: gitleaks (секреты в индексе)
+        entry: gitleaks git --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+
+      # Та же проверка, но по всей истории; запускается только вручную.
+      - id: gitleaks-history
+        name: gitleaks (вся история, вручную)
+        entry: gitleaks git --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
+
+      - id: conventional-commit
+        name: conventional commit message
+        entry: 'bash -c ''head -n1 "$1" | grep -qE "^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: .+"'' --'
+        language: system
+        stages: [commit-msg]
+
+      - id: yamllint
+        name: yamllint
+        entry: bash -c 'yamllint -f parsable -c .yamllint manifests loadgen/chart/Chart.yaml loadgen/chart/values.yaml helm/*.yaml' --
+        language: system
+        files: ^(manifests/|helm/.*\.ya?ml$|loadgen/chart/(Chart|values)\.ya?ml$)
+        pass_filenames: false
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        files: ^scripts/.*\.sh$
+
+      - id: tflint
+        name: tflint
+        entry: tflint --chdir=terraform
+        language: system
+        files: ^terraform/.*\.tf$
+        pass_filenames: false
+
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: terraform fmt -check -recursive terraform
+        language: system
+        files: ^terraform/.*\.tf$
+        pass_filenames: false
+
+      - id: hadolint
+        name: hadolint
+        entry: hadolint
+        language: system
+        files: ^loadgen/Dockerfile$
+
+      - id: gofmt
+        name: gofmt
+        entry: bash -c 'out=$(gofmt -l loadgen); if [ -n "$out" ]; then echo "$out"; exit 1; fi' --
+        language: system
+        files: ^loadgen/.*\.go$
+        pass_filenames: false
+
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/.*\.ya?ml$
+
+      - id: validate-manifests
+        name: validate manifests
+        entry: ./scripts/validate-manifests.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [manual]
