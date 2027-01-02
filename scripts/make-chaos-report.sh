@@ -30,6 +30,22 @@ expr_of() {
     search_ok_rps)         echo "sum(rate(loadgen_search_ok_total[${RATE}]))" ;;
     bulk_p99_s)            echo "histogram_quantile(0.99, sum(rate(loadgen_bulk_duration_seconds_bucket[${RATE}])) by (le))" ;;
     search_p99_s)          echo "histogram_quantile(0.99, sum(rate(loadgen_search_duration_seconds_bucket[${RATE}])) by (le))" ;;
+    bulk_err_timeout_rps)  echo "sum(rate(loadgen_bulk_errors_total{reason=\"timeout\"}[${RATE}]))" ;;
+    bulk_err_http5xx_rps)  echo "sum(rate(loadgen_bulk_errors_total{reason=\"http_5xx\"}[${RATE}]))" ;;
+    bulk_err_http429_rps)  echo "sum(rate(loadgen_bulk_errors_total{reason=\"http_429\"}[${RATE}]))" ;;
+    bulk_err_network_rps)  echo "sum(rate(loadgen_bulk_errors_total{reason=\"network\"}[${RATE}]))" ;;
+    bulk_err_other_rps)    echo "sum(rate(loadgen_bulk_errors_total{reason=\"other\"}[${RATE}]))" ;;
+    bulk_retries_rps)      echo "sum(rate(loadgen_bulk_retries_total[${RATE}]))" ;;
+    bulk_ambiguous_rps)    echo "sum(rate(loadgen_bulk_ambiguous_total[${RATE}]))" ;;
+    search_err_timeout_rps) echo "sum(rate(loadgen_search_errors_total{reason=\"timeout\"}[${RATE}]))" ;;
+    search_err_http5xx_rps) echo "sum(rate(loadgen_search_errors_total{reason=\"http_5xx\"}[${RATE}]))" ;;
+    search_err_http429_rps) echo "sum(rate(loadgen_search_errors_total{reason=\"http_429\"}[${RATE}]))" ;;
+    search_err_shard_failed_rps) echo "sum(rate(loadgen_search_errors_total{reason=\"shard_failed\"}[${RATE}]))" ;;
+    search_err_timed_out_rps) echo "sum(rate(loadgen_search_errors_total{reason=\"timed_out\"}[${RATE}]))" ;;
+    search_err_other_rps) echo "sum(rate(loadgen_search_errors_total{reason=\"other\"}[${RATE}]))" ;;
+    search_retries_rps)    echo "sum(rate(loadgen_search_retries_total[${RATE}]))" ;;
+    search_shards_failed_rps) echo "sum(rate(loadgen_search_shards_failed_total[${RATE}]))" ;;
+    search_timed_out_rps)  echo "sum(rate(loadgen_search_timed_out_total[${RATE}]))" ;;
     es_unassigned)         echo 'sum(elasticsearch_cluster_health_unassigned_shards{cluster_name="elastic"})' ;;
     es_initializing)       echo 'sum(elasticsearch_cluster_health_initializing_shards{cluster_name="elastic"})' ;;
     es_relocating)         echo 'sum(elasticsearch_cluster_health_relocating_shards{cluster_name="elastic"})' ;;
@@ -57,6 +73,14 @@ dashboard_panel() {
     search_ok_rps)        echo "elastic-loadgen-app|elastic-loadgen-app|Search rate" ;;
     bulk_p99_s)           echo "elastic-loadgen-app|elastic-loadgen-app|Bulk latency (p50/p90/p99)" ;;
     search_p99_s)         echo "elastic-loadgen-app|elastic-loadgen-app|Search latency (p50/p90/p99)" ;;
+    bulk_err_timeout_rps|bulk_err_http5xx_rps|bulk_err_http429_rps|bulk_err_network_rps|bulk_err_other_rps)
+      echo "elastic-loadgen-app|elastic-loadgen-app|Bulk errors by reason" ;;
+    bulk_retries_rps|bulk_ambiguous_rps)
+      echo "elastic-loadgen-app|elastic-loadgen-app|Bulk retries and ambiguous" ;;
+    search_err_timeout_rps|search_err_http5xx_rps|search_err_http429_rps|search_err_shard_failed_rps|search_err_timed_out_rps|search_err_other_rps)
+      echo "elastic-loadgen-app|elastic-loadgen-app|Search errors by query and reason" ;;
+    search_retries_rps|search_shards_failed_rps|search_timed_out_rps)
+      echo "elastic-loadgen-app|elastic-loadgen-app|Search retries, shard failures, timeouts" ;;
     es_unassigned)        echo "elasticsearch-cluster|elasticsearch-cluster|unassigned shards" ;;
     es_initializing)      echo "elasticsearch-cluster|elasticsearch-cluster|unassigned / initializing / relocating shards" ;;
     es_relocating)        echo "elasticsearch-cluster|elasticsearch-cluster|unassigned / initializing / relocating shards" ;;
@@ -80,6 +104,10 @@ dashboard_panel() {
 # и график гарантированно покрывают текст.
 effect_metrics() {
   echo "bulk_err_pct search_err_pct bulk_ok_rps search_ok_rps bulk_p99_s search_p99_s \
+bulk_err_timeout_rps bulk_err_http5xx_rps bulk_err_http429_rps bulk_err_network_rps bulk_err_other_rps \
+bulk_retries_rps bulk_ambiguous_rps \
+search_err_timeout_rps search_err_http5xx_rps search_err_http429_rps search_err_shard_failed_rps \
+search_err_timed_out_rps search_err_other_rps search_retries_rps search_shards_failed_rps search_timed_out_rps \
 es_unassigned es_initializing es_relocating es_health_red es_nodes es_queue es_pending \
 es_rejected_rps es_docs_load es_index_ms es_search_ms goldpinger_unhealthy cilium_max_s"
 }

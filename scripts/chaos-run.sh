@@ -9,6 +9,8 @@ cd "$ROOT"
 STEP="${STEP_SECONDS:-120}"
 METHOD="${METHOD:-sg}"
 NLB_HOLD="${NLB_HOLD:-180}"
+SCOPE_NG="${SCOPE_NG:-}"
+SCOPE_NLB_ID="${SCOPE_NLB_ID:-}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --method)
@@ -21,6 +23,16 @@ while [ "$#" -gt 0 ]; do
       NLB_HOLD="$2"; shift 2 ;;
     --nlb-hold=*)
       NLB_HOLD="${1#*=}"; shift ;;
+    --ng)
+      [ "$#" -ge 2 ] || { echo "нужен аргумент у --ng" >&2; exit 1; }
+      SCOPE_NG="$2"; shift 2 ;;
+    --ng=*)
+      SCOPE_NG="${1#*=}"; shift ;;
+    --nlb-id)
+      [ "$#" -ge 2 ] || { echo "нужен аргумент у --nlb-id" >&2; exit 1; }
+      SCOPE_NLB_ID="$2"; shift 2 ;;
+    --nlb-id=*)
+      SCOPE_NLB_ID="${1#*=}"; shift ;;
     *)
       echo "неизвестный аргумент: $1" >&2; exit 1 ;;
   esac
@@ -56,7 +68,10 @@ preflight_state
 
 zone=ru-central1-a
 echo "zone $zone isolate method=$METHOD"
-"$ROOT/scripts/isolate-zone.sh" "$zone" --method "$METHOD" --nlb-hold "$NLB_HOLD"
+ISOLATE_ARGS=("$zone" --method "$METHOD" --nlb-hold "$NLB_HOLD")
+[ -n "$SCOPE_NG" ] && ISOLATE_ARGS+=(--ng "$SCOPE_NG")
+[ -n "$SCOPE_NLB_ID" ] && ISOLATE_ARGS+=(--nlb-id "$SCOPE_NLB_ID")
+"$ROOT/scripts/isolate-zone.sh" "${ISOLATE_ARGS[@]}"
 sleep "$STEP"
 "$ROOT/scripts/restore-zone.sh"
 echo "zone $zone restored"

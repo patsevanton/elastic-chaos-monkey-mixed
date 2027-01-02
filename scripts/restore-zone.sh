@@ -19,6 +19,7 @@ fi
 METHOD="sg"
 ZONE="" ELASTIC_MASTER_NG="" ELASTIC_DATA_NG="" APP_NG="" ELASTIC_MASTER_SG="" ELASTIC_DATA_SG="" APP_SG=""
 NLB_TRAEFIK_ID="" NLB_VMINSERT_ID="" NLB_APP_TRAEFIK_ID="" NLB_APP_PUBLIC_ID=""
+ISOLATE_NGS="" ISOLATE_NLB_IDS=""
 # shellcheck disable=SC1090
 source "$STATE_FILE"
 METHOD="${METHOD:-sg}"
@@ -163,26 +164,42 @@ if [ "$METHOD" = "sg" ]; then
     echo "state неполный" >&2
     exit 1
   fi
+  RESTORE_NGS="${ISOLATE_NGS:-$ELASTIC_MASTER_NG,$ELASTIC_DATA_NG,$APP_NG}"
+  declare -A NG_WANT_SG=(
+    ["$ELASTIC_MASTER_NG"]="$ELASTIC_MASTER_SG"
+    ["$ELASTIC_DATA_NG"]="$ELASTIC_DATA_SG"
+    ["$APP_NG"]="$APP_SG"
+  )
+  declare -A NG_RESTORE_KEY=(
+    ["$ELASTIC_MASTER_NG"]=ELASTIC_MASTER_RESTORE_OP
+    ["$ELASTIC_DATA_NG"]=ELASTIC_DATA_RESTORE_OP
+    ["$APP_NG"]=APP_RESTORE_OP
+  )
+  IFS=',' read -r -a NG_LIST <<<"$RESTORE_NGS"
+  for ng in "${NG_LIST[@]}"; do
+    if [ -z "${NG_WANT_SG[$ng]:-}" ]; then
+      echo "state неполный: нет исходного SG для $ng" >&2
+      exit 1
+    fi
+    close_isolate_window sg "$ng"
+  done
 
-  close_isolate_window sg "$ELASTIC_MASTER_NG"
-  close_isolate_window sg "$ELASTIC_DATA_NG"
-  close_isolate_window sg "$APP_NG"
-
-  # Запускаем restore всех трёх node group асинхронно. Не ждём pending
+  # Запускаем restore выбранных node group асинхронно. Не ждём pending
   # серверные операции isolate: YC сам прерывает их новой операцией update
   # (multiple operations on the same target), а запоздалый isolate не может
   # перекрыть restore, потому что новая операция уже принята после него.
-  MASTER_ROP="$(restore_ng_prepare "$ELASTIC_MASTER_NG" "$ELASTIC_MASTER_SG" ELASTIC_MASTER_RESTORE_OP)"
-  DATA_ROP="$(restore_ng_prepare "$ELASTIC_DATA_NG" "$ELASTIC_DATA_SG" ELASTIC_DATA_RESTORE_OP)"
-  APP_ROP="$(restore_ng_prepare "$APP_NG" "$APP_SG" APP_RESTORE_OP)"
-  restore_ng_finish "$ELASTIC_MASTER_NG" "$ELASTIC_MASTER_SG" "$MASTER_ROP"
-  restore_ng_finish "$ELASTIC_DATA_NG" "$ELASTIC_DATA_SG" "$DATA_ROP"
-  restore_ng_finish "$APP_NG" "$APP_SG" "$APP_ROP"
+  declare -A NG_ROPS=()
+  for ng in "${NG_LIST[@]}"; do
+    NG_ROPS["$ng"]="$(restore_ng_prepare "$ng" "${NG_WANT_SG[$ng]}" "${NG_RESTORE_KEY[$ng]}")"
+  done
+  for ng in "${NG_LIST[@]}"; do
+    restore_ng_finish "$ng" "${NG_WANT_SG[$ng]}" "${NG_ROPS[$ng]}"
+  done
 
   # State удаляем только после того, как исходный SG реально применён ко всем
-  # трём node group; при любом расхождении state остаётся для ручного отката.
-  for triple in "$ELASTIC_MASTER_NG|$ELASTIC_MASTER_SG" "$ELASTIC_DATA_NG|$ELASTIC_DATA_SG" "$APP_NG|$APP_SG"; do
-    ng="${triple%%|*}"; want_sg="${triple#*|}"
+  # выбранным node group; при любом расхождении state остаётся для ручного отката.
+  for ng in "${NG_LIST[@]}"; do
+    want_sg="${NG_WANT_SG[$ng]}"
     json="$(ng_get "$ng")"
     got_sg="$(ng_sgs "$json")"
     if [ "$got_sg" != "$want_sg" ]; then
@@ -198,15 +215,15 @@ else
     echo "state неполный: нет id NLB" >&2
     exit 1
   fi
-  close_isolate_window nlb "$NLB_TRAEFIK_ID"
-  close_isolate_window nlb "$NLB_VMINSERT_ID"
-  close_isolate_window nlb "$NLB_APP_TRAEFIK_ID"
-  close_isolate_window nlb "$NLB_APP_PUBLIC_ID"
+  RESTORE_NLBS="${ISOLATE_NLB_IDS:-$NLB_TRAEFIK_ID,$NLB_VMINSERT_ID,$NLB_APP_TRAEFIK_ID,$NLB_APP_PUBLIC_ID}"
+  IFS=',' read -r -a NLB_LIST <<<"$RESTORE_NLBS"
+  for id in "${NLB_LIST[@]}"; do
+    close_isolate_window nlb "$id"
+  done
   pids=()
-  enable_zone_nlb "$NLB_TRAEFIK_ID" & pids+=("$!")
-  enable_zone_nlb "$NLB_VMINSERT_ID" & pids+=("$!")
-  enable_zone_nlb "$NLB_APP_TRAEFIK_ID" & pids+=("$!")
-  enable_zone_nlb "$NLB_APP_PUBLIC_ID" & pids+=("$!")
+  for id in "${NLB_LIST[@]}"; do
+    enable_zone_nlb "$id" & pids+=("$!")
+  done
   fail=0
   for p in "${pids[@]}"; do
     if ! wait "$p"; then fail=1; fi
@@ -215,7 +232,7 @@ else
     echo "enable-zones на одном или нескольких NLB не удался; state сохранён" >&2
     exit 1
   fi
-  for id in "$NLB_TRAEFIK_ID" "$NLB_VMINSERT_ID" "$NLB_APP_TRAEFIK_ID" "$NLB_APP_PUBLIC_ID"; do
+  for id in "${NLB_LIST[@]}"; do
     status=0
     zone_disabled_in_nlb "$id" || status=$?
     if [ "$status" -ne 1 ]; then
