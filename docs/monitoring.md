@@ -1,7 +1,5 @@
 # Мониторинг: VictoriaMetrics, CNPG, Grafana и скрейпы
 
-![Мониторинг: от экспортёра до Grafana](monitoring-stack.svg)
-
 ## VictoriaMetrics
 
 Оба кластера, namespace `vmks`, chart **0.100.2**. `app`: Grafana 3 реплики, строго по одной в каждой зоне (`required` podAntiAffinity по `topology.kubernetes.io/zone`), снаружи через публичный NLB Traefik, VMCluster RF=3, vmstorage 30 ГиБ (SSD). `elastic`: тот же chart без Grafana — CRD оператора для `VMAgent`. Control-plane scrape и recording-правила выключены в обоих. `vminsert` публикуется Service `vminsert-nlb` на `10.0.1.35:8480`. vmagent кластера `elastic` пишет туда remote write, не в vmagent `app`.
