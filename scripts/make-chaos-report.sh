@@ -236,9 +236,45 @@ label_for() {
       printf "| \`%s\` | %s | %s | %s |\n" "$metric" "$first" "$last" "$delta"
     done
     echo
-    echo "Прирост \`loadgen_bulk_ok_total\` — подтверждённые приложением документы; прирост \`es_docs_load\` — первичные документы индекса \`load\` по экспортёру. Расхождение может быть вызвано задержкой скрейпа на границах окна и не доказывает потерю документов."
+    echo "Прирост \`loadgen_bulk_ok_total\` — подтверждённые приложением документы; прирост \`es_docs_load\` — первичные документы индекса \`load\` по экспортёру. На интервале с изоляцией сумма \`loadgen_bulk_ok_total\` может падать из-за пропажи скрейпа подов в отрезанной зоне, а \`es_docs_load\` может запаздывать на шаг скрейпа, поэтому сравнение приростов на границах окна не доказывает потерю документов — сохранность проверяется по ID через \`_mget\`."
   else
     echo "_Нет данных \`conservation.tsv\` — сверка не собрана._"
+  fi
+  echo
+  echo "## Проверка документов по ID"
+  echo
+  VERIFY_TSV="${VERIFY_IDS_TSV:-$ROOT/.state/verify-load-ids.tsv}"
+  VERIFY_ZONES_TSV="${VERIFY_IDS_ZONES_TSV:-$ROOT/.state/verify-load-ids-zones.tsv}"
+  if [ -f "$VERIFY_TSV" ] && [ "$(wc -l < "$VERIFY_TSV")" -gt 1 ] \
+     && head -n1 "$VERIFY_TSV" | grep -q 'confirmed_unique'; then
+    echo "Результат \`scripts/verify-load-ids.sh\` (журнал попыток loadgen, проверка через \`_mget\`):"
+    echo
+    echo "| Категория журнала | Уникальных ID | Найдено | Потеряно | Примечание |"
+    echo "|---|---|---|---|---|"
+    awk -F'\t' '
+      NR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+      {
+        printf "| Подтверждённые (`id`) | %s | %s | %s | дублей строк с тем же ID: %s |\n",
+          $col["confirmed_unique"], $col["confirmed_found"], $col["confirmed_missing"], $col["duplicate_id_lines"]
+        printf "| Неоднозначные (`ambiguous`) | %s | %s | %s | из них потом подтверждены с тем же `_id`: %s |\n",
+          $col["ambiguous_unique"], $col["ambiguous_found"], $col["ambiguous_missing"], $col["ambiguous_also_confirmed"]
+        printf "| Ошибочные (`err`) | %s | %s | %s | явная ошибка после всех ретраев; для таймаутов/обрывов входит в `ambiguous` |\n",
+          $col["err_unique"], $col["err_found"], $col["err_missing"]
+        printf "\nВсего документов в индексе `load` по `_count`: %s.\n", $col["es_count"]
+      }
+    ' "$VERIFY_TSV"
+    if [ -f "$VERIFY_ZONES_TSV" ] && [ "$(wc -l < "$VERIFY_ZONES_TSV")" -gt 1 ]; then
+      echo
+      echo "### По зонам клиента (из журнала loadgen)"
+      echo
+      echo "| Зона | Подтверждено | Неоднозначно | Ошибок |"
+      echo "|---|---|---|---|"
+      tail -n +2 "$VERIFY_ZONES_TSV" | awk -F'\t' '{printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4}'
+    fi
+    echo
+    echo "Повторная отправка с тем же \`_id\` не создаёт дублей; \`duplicate_id_lines\` показывает повторные подтверждения одного ID в журнале. Неоднозначные ID (\`ambiguous\`) могли записаться до таймаута/обрыва — их наличие в индексе ожидаемо. Проверка охватывает журнал того интервала, за который собран журнал (\`--since-time\` или \`--journal-file\`)."
+  else
+    echo "_Нет данных \`verify-load-ids.sh\` — проверка по ID не собиралась._"
   fi
   echo
   echo "## Замечания к качеству данных"

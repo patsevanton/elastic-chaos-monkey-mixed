@@ -175,10 +175,18 @@ if [ "$METHOD" = "sg" ]; then
     ["$ELASTIC_DATA_NG"]=ELASTIC_DATA_RESTORE_OP
     ["$APP_NG"]=APP_RESTORE_OP
   )
+  declare -A NG_STATE_KEY=(
+    ["$ELASTIC_MASTER_NG"]=ELASTIC_MASTER_SG
+    ["$ELASTIC_DATA_NG"]=ELASTIC_DATA_SG
+    ["$APP_NG"]=APP_SG
+  )
   IFS=',' read -r -a NG_LIST <<<"$RESTORE_NGS"
   for ng in "${NG_LIST[@]}"; do
-    if [ -z "${NG_WANT_SG[$ng]:-}" ]; then
-      echo "state неполный: нет исходного SG для $ng" >&2
+    # Пустой исходный SG — штатный случай: node group создана без явных
+    # security_group_ids и использует default SG сети. Проверяем только, что
+    # ключ вообще есть в state (иначе state от несовместимой версии).
+    if ! grep -q "^${NG_STATE_KEY[$ng]}=" "$STATE_FILE"; then
+      echo "state неполный: нет ключа ${NG_STATE_KEY[$ng]} для $ng" >&2
       exit 1
     fi
     close_isolate_window sg "$ng"

@@ -30,9 +30,12 @@
 
 ```bash
 ./scripts/verify-load-ids.sh --since-time 2027-01-01T00:00:00Z
+RUN_FROM=<epoch> ZONES=ru-central1-a ./scripts/collect-chaos-report.sh
 ```
 
-Скрипт читает строки `id <id>`, которые loadgen печатает для каждого подтверждённого `bulk`, проверяет ID в индексе `load` через `_mget` батчами и сравнивает число уникальных ID с `_count`; результат пишется в `.state/verify-load-ids.tsv` (`logged_ids`, `unique_ids`, `duplicate_lines`, `found`, `missing`, `es_count`). В логах loadgen ID есть только для подтверждённых приложением bulk, поэтому дубли и «записанные при неоднозначном таймауте» по ним не измеряются — для этого нужен журнал попыток в самом loadgen (issue #75).
+`make-chaos-report.sh` включает в отчёт раздел «Проверка документов по ID» с числами подтверждено/найдено/потеряно/дубли и разбивкой по зонам клиента, если `.state/verify-load-ids.tsv` собран заранее (пути можно переопределить `VERIFY_IDS_TSV`/`VERIFY_IDS_ZONES_TSV`).
+
+Скрипт читает журнал loadgen трёх категорий: `id <id>` (подтверждённый `_bulk`), `ambiguous <id>` (таймаут/обрыв/битый ответ после отправки — документ мог записаться) и `err <id>` (явная ошибка после всех ретраев). Уникальные ID каждой категории проверяются в индексе `load` через `_mget` батчами по 1000; результат пишется в `.state/verify-load-ids.tsv` (`confirmed_unique`, `confirmed_found`, `confirmed_missing`, `duplicate_id_lines`, `ambiguous_unique`, `ambiguous_found`, `ambiguous_missing`, `ambiguous_also_confirmed`, `err_unique`, `err_found`, `err_missing`, `es_count`), а разбивка по зонам клиента — в `.state/verify-load-ids-zones.tsv` (`zone`, `confirmed`, `ambiguous`, `err`). Старый формат `--ids-file` (по одному ID в строке) поддерживается. Повторная отправка с тем же `_id` при ретрае не создаёт дублей, а `ambiguous_also_confirmed` показывает, сколько неоднозначных ID всё же дошли до индекса.
 
 ## Установка VictoriaMetrics
 

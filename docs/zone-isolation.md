@@ -34,3 +34,10 @@
   `./scripts/chaos-run.sh --method nlb-disable`
 - Ручной откат по state:
   `./scripts/restore-zone.sh`
+- Отказ одной роли/узла без изоляции всей зоны (#72): SG только на одной node group —
+  `./scripts/isolate-zone.sh ru-central1-a --ng elastic-master-a`,
+  `--ng elastic-data-a` или `--ng app-a`; в state пишется `ISOLATE_NGS`, `restore-zone.sh`
+  возвращает и проверяет только выбранные группы.
+- Отказ одного NLB (#72): `./scripts/isolate-zone.sh ru-central1-a --method nlb-disable --nlb-id <id>`;
+  `--nlb-id` должен входить в четыре NLB стенда, в state пишется `ISOLATE_NLB_IDS`.
+  Флаги прокидываются через `./scripts/chaos-run.sh --ng ...` и `--nlb-id ...`.

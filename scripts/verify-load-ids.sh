@@ -20,6 +20,10 @@ SINCE=""
 JOURNAL_FILE="$ROOT/.state/loadgen-journal.txt"
 IDS_FILE=""
 ES_POD=""
+MGET_PARALLEL="${MGET_PARALLEL:-8}"
+case "$MGET_PARALLEL" in
+  ''|*[!0-9]*|0) echo "MGET_PARALLEL должен быть целым числом больше нуля" >&2; exit 1 ;;
+esac
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --since-time)
@@ -103,25 +107,47 @@ if [ -z "$ES_POD" ]; then
 fi
 [ -n "$ES_POD" ] || { echo "не нашли под Elasticsearch master" >&2; exit 1; }
 
+# Один батч _mget: печатает "найдено потеряно"; _source=false не тянет
+# документы целиком, нужен только флаг found.
+mget_batch() {
+  local fbuf="$1" payload resp fnum mnum
+  payload="$(jq -R . < "$fbuf" | jq -s '{ids: .}')"
+  resp="$(printf '%s' "$payload" | kubectl --context elastic -n elastic exec -i "$ES_POD" -- \
+    curl -s --max-time 60 -XPOST 'localhost:9200/load/_mget?_source=false' \
+    -H 'Content-Type: application/json' --data-binary @- 2>/dev/null || true)"
+  if ! jq -e '.docs' >/dev/null 2>&1 <<<"$resp"; then
+    echo "mget: неожиданный ответ: ${resp:0:200}" >&2
+    return 1
+  fi
+  fnum="$(jq '[.docs[] | select(.found == true)] | length' <<<"$resp")"
+  mnum="$(jq '[.docs[] | select(.found == false)] | length' <<<"$resp")"
+  printf '%s %s\n' "$fnum" "$mnum"
+}
+
 mget_file() {
   local f="$1" label="$2"
-  local found=0 missing=0 fbuf resp fnum mnum
+  local found=0 missing=0 fbuf fnum mnum out
   [ -s "$f" ] || { echo "0 0"; return 0; }
-  mkdir -p "$WORK/$label"
+  rm -rf "${WORK:?}/$label"
+  mkdir -p "$WORK/$label/out"
   split -l 1000 "$f" "$WORK/$label/batch_"
+  export -f mget_batch
+  export ES_POD WORK label
+  # Батчи независимы: проверяем параллельно (MGET_PARALLEL, по умолчанию 8).
+  # shellcheck disable=SC2016
+  if ! printf '%s\0' "$WORK/$label"/batch_* | xargs -0 -r -n1 -P "$MGET_PARALLEL" \
+      bash -c 'mget_batch "$1" > "$WORK/$label/out/$(basename "$1")"' _; then
+    echo "mget($label): проверка батчей не удалась" >&2
+    exit 1
+  fi
   for fbuf in "$WORK/$label"/batch_*; do
     [ -f "$fbuf" ] || continue
-    local payload
-    payload="$(jq -R . < "$fbuf" | jq -s '{ids: .}')"
-    resp="$(printf '%s' "$payload" | kubectl --context elastic -n elastic exec -i "$ES_POD" -- \
-      curl -s --max-time 30 -XPOST 'localhost:9200/load/_mget' \
-      -H 'Content-Type: application/json' --data-binary @- 2>/dev/null || true)"
-    if ! jq -e '.docs' >/dev/null 2>&1 <<<"$resp"; then
-      echo "mget($label): неожиданный ответ: ${resp:0:200}" >&2
+    out="$WORK/$label/out/$(basename "$fbuf")"
+    if [ ! -s "$out" ]; then
+      echo "mget($label): нет результата для $(basename "$fbuf")" >&2
       exit 1
     fi
-    fnum="$(jq '[.docs[] | select(.found == true)] | length' <<<"$resp")"
-    mnum="$(jq '[.docs[] | select(.found == false)] | length' <<<"$resp")"
+    read -r fnum mnum < "$out"
     found=$((found + fnum))
     missing=$((missing + mnum))
   done
