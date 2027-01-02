@@ -1,56 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 640" width="1040" height="640" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 790" width="1040" height="790" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <defs>
     <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
       <stop offset="1" stop-color="#f1f5f9"/>
     </linearGradient>
   </defs>
+
   <g id="background">
-    <rect width="1040" height="640" fill="#f8fafc"/>
-    <rect x="24" y="24" width="992" height="592" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
+    <rect width="1040" height="790" fill="#f8fafc"/>
+    <rect x="24" y="24" width="992" height="742" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
   </g>
 
   <g id="containers">
-    <rect x="56" y="150" width="290" height="288" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
-    <rect x="376" y="150" width="290" height="288" rx="12" fill="#f0fdf4" stroke="#bbf7d0"/>
-    <rect x="696" y="150" width="288" height="288" rx="12" fill="#fffbeb" stroke="#fde68a"/>
-    <rect x="56" y="474" width="928" height="122" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+    <rect x="56" y="150" width="928" height="380" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+    <rect x="56" y="554" width="928" height="172" rx="12" fill="#f0fdf4" stroke="#bbf7d0"/>
+    <rect x="824" y="596" width="136" height="100" rx="10" fill="#dcfce7" stroke="#86efac"/>
+  </g>
+
+  <g id="nodes">
+    <rect x="360" y="224" width="513" height="24" rx="6" fill="#f59e0b"/>
+    <rect x="360" y="298" width="524.4" height="24" rx="6" fill="#f59e0b"/>
+    <rect x="360" y="372" width="478.8" height="24" rx="6" fill="#f59e0b"/>
+    <rect x="360" y="446" width="3" height="24" rx="1" fill="#16a34a"/>
+    <rect x="360" y="604" width="200" height="22" rx="5" fill="#2563eb"/>
+    <rect x="360" y="640" width="420" height="22" rx="5" fill="#2563eb"/>
+    <rect x="360" y="676" width="306" height="22" rx="5" fill="#2563eb"/>
   </g>
 
   <g id="labels">
-    <text x="56" y="70" font-size="27" font-weight="700" fill="#0f172a">Кворум, шарды и доступность узлов</text>
-    <text x="56" y="102" font-size="14" fill="#475569">Отказ зоны не уронил кластер: после штатного SG-прогона он сам стал green.</text>
-    <text x="56" y="126" font-size="13" fill="#b45309">es_nodes — сумма по доступным экспортёрам: её падение не равно числу остановленных узлов.</text>
+    <text x="56" y="70" font-size="27" font-weight="700" fill="#0f172a">Кластер: шарды, кворум и восстановление</text>
+    <text x="56" y="102" font-size="14" fill="#475569">Кворум master 2/3 сохранялся; red — состояние кластера, а не доказательство потери документов.</text>
+    <text x="56" y="126" font-size="13" fill="#b45309">es_nodes — сумма по доступным репликам экспортёра, а не число работающих узлов Elasticsearch.</text>
 
-    <text x="80" y="184" font-size="16" font-weight="700" fill="#1e40af">Кворум master</text>
-    <text x="80" y="226" font-size="34" font-weight="700" fill="#0f172a">2 / 3</text>
-    <text x="80" y="258" font-size="15" fill="#334155">остаются на связи</text>
-    <text x="80" y="292" font-size="13" fill="#475569">зоны d и f · зона a изолирована</text>
-    <text x="80" y="328" font-size="13" fill="#475569">SG и NLB: кворум сохраняется</text>
-    <text x="80" y="360" font-size="13" fill="#475569">Пересоздание VM не требовалось</text>
-    <text x="80" y="402" font-size="13" font-weight="700" fill="#166534">Кластер остался управляемым</text>
+    <text x="80" y="182" font-size="16" font-weight="700" fill="#0f172a">Максимум es_unassigned при изоляции зоны, включая pre-окна restore · шкала 0–100</text>
 
-    <text x="400" y="184" font-size="16" font-weight="700" fill="#166534">SG 31 декабря · 153 с</text>
-    <text x="400" y="220" font-size="14" fill="#334155">unassigned · максимум</text>
-    <text x="400" y="258" font-size="34" font-weight="700" fill="#92400e">90</text>
-    <text x="460" y="258" font-size="15" fill="#475569">шардов</text>
-    <text x="650" y="258" font-size="14" font-weight="700" fill="#166534" text-anchor="end">red → green</text>
-    <text x="400" y="302" font-size="13" fill="#475569">es_nodes: 27 → 12 → 27</text>
-    <text x="400" y="332" font-size="13" fill="#475569">goldpinger health: 0 → 1</text>
-    <text x="400" y="382" font-size="14" font-weight="700" fill="#166534">0 unassigned к 14:34:37Z</text>
-    <text x="400" y="412" font-size="12" fill="#64748b">9 узлов ES · green · без reroute</text>
+    <text x="80" y="240" font-size="14" font-weight="700" fill="#0f172a">SG · 31 декабря</text>
+    <text x="80" y="262" font-size="12" fill="#64748b">153 с · прежний профиль</text>
+    <text x="883" y="241" font-size="15" font-weight="700" fill="#92400e">90</text>
+    <text x="930" y="262" font-size="12" fill="#64748b" text-anchor="end">es_nodes min 12 · goldpinger_unhealthy 20</text>
 
-    <text x="720" y="184" font-size="16" font-weight="700" fill="#92400e">Другие сценарии</text>
-    <text x="720" y="220" font-size="14" font-weight="700" fill="#0f172a">NLB · 29 декабря</text>
-    <text x="720" y="248" font-size="13" fill="#475569">unassigned 0 · red 0</text>
-    <text x="720" y="276" font-size="13" fill="#475569">es_nodes 18–27 при сбое vminsert</text>
-    <text x="720" y="326" font-size="14" font-weight="700" fill="#991b1b">SG аварийный · 29 декабря</text>
-    <text x="720" y="354" font-size="13" fill="#475569">unassigned до 60 · red на части окна</text>
-    <text x="720" y="382" font-size="13" fill="#475569">es_nodes 8–23 · возврат ≈ 2 мин</text>
+    <text x="80" y="314" font-size="14" font-weight="700" fill="#0f172a">SG · 1 января</text>
+    <text x="80" y="336" font-size="12" fill="#64748b">610–620 с · 20 подов loadgen пересозданы</text>
+    <text x="894.4" y="315" font-size="15" font-weight="700" fill="#92400e">92</text>
+    <text x="930" y="336" font-size="12" fill="#64748b" text-anchor="end">es_nodes min 6 · goldpinger_unhealthy 20</text>
 
-    <text x="80" y="496" font-size="14" font-weight="700" fill="#0f172a">Почему red не означает потерю документов</text>
-    <text x="80" y="526" font-size="13" fill="#334155">red может относиться к системному индексу; в аварийном прогоне шарды load остались назначенными.</text>
-    <text x="80" y="558" font-size="13" fill="#334155">es_nodes и es_docs_load падают при потере скрейпа зоны a или доставки через vminsert.</text>
-    <text x="960" y="594" font-size="12" fill="#64748b" text-anchor="end">Итог сверяется по абсолютным окнам, здоровью кластера и счётчикам документов.</text>
+    <text x="80" y="388" font-size="14" font-weight="700" fill="#0f172a">SG · 2 января</text>
+    <text x="80" y="410" font-size="12" fill="#64748b">144 с · loadgen 1.4.0</text>
+    <text x="848.8" y="389" font-size="15" font-weight="700" fill="#92400e">84</text>
+    <text x="930" y="410" font-size="12" fill="#64748b" text-anchor="end">es_nodes min 9 · goldpinger_unhealthy 28</text>
+
+    <text x="80" y="462" font-size="14" font-weight="700" fill="#0f172a">NLB · 1 января</text>
+    <text x="80" y="484" font-size="12" fill="#64748b">139 с · все четыре NLB</text>
+    <text x="374" y="463" font-size="15" font-weight="700" fill="#166534">0</text>
+    <text x="930" y="484" font-size="12" fill="#64748b" text-anchor="end">es_nodes 27 · red 0 · goldpinger_unhealthy 0</text>
+
+    <text x="360" y="520" font-size="11" fill="#64748b" text-anchor="middle">0</text>
+    <text x="474" y="520" font-size="11" fill="#64748b" text-anchor="middle">20</text>
+    <text x="588" y="520" font-size="11" fill="#64748b" text-anchor="middle">40</text>
+    <text x="702" y="520" font-size="11" fill="#64748b" text-anchor="middle">60</text>
+    <text x="816" y="520" font-size="11" fill="#64748b" text-anchor="middle">80</text>
+    <text x="930" y="520" font-size="11" fill="#64748b" text-anchor="middle">100</text>
+
+    <text x="80" y="584" font-size="16" font-weight="700" fill="#166534">От конца изоляции до стабильного green · 9 узлов, 0 unassigned</text>
+
+    <text x="80" y="620" font-size="13" font-weight="700" fill="#0f172a">SG · 31 декабря</text>
+    <text x="570" y="620" font-size="14" font-weight="700" fill="#1e40af">≈100 с</text>
+    <text x="80" y="656" font-size="13" font-weight="700" fill="#0f172a">SG · 1 января</text>
+    <text x="768" y="656" font-size="13" font-weight="700" fill="#ffffff" text-anchor="end">210 с · 3 мин 30 с</text>
+    <text x="80" y="692" font-size="13" font-weight="700" fill="#0f172a">SG · 2 января</text>
+    <text x="654" y="692" font-size="13" font-weight="700" fill="#ffffff" text-anchor="end">153 с · 2 мин 33 с</text>
+
+    <text x="892" y="624" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">кворум master</text>
+    <text x="892" y="654" font-size="22" font-weight="700" fill="#14532d" text-anchor="middle">2 / 3</text>
+    <text x="892" y="680" font-size="12" fill="#166534" text-anchor="middle">без ручного reroute</text>
+
+    <text x="80" y="714" font-size="12" fill="#475569">NLB 1 января: зона вернулась автоматически; числовая длительность восстановления в сводке не приводится.</text>
+    <text x="960" y="756" font-size="12" fill="#64748b" text-anchor="end">Данные: отчёты 31.12.2026, 01.01.2027 и 02.01.2027</text>
   </g>
+
+  <g id="connections"/>
 </svg>

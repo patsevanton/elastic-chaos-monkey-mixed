@@ -1,69 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 724" width="1040" height="724" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 790" width="1040" height="790" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
   <defs>
     <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
       <stop offset="1" stop-color="#f1f5f9"/>
     </linearGradient>
   </defs>
+
   <g id="background">
-    <rect width="1040" height="724" fill="#f8fafc"/>
-    <rect x="24" y="24" width="992" height="676" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
+    <rect width="1040" height="790" fill="#f8fafc"/>
+    <rect x="24" y="24" width="992" height="742" rx="16" fill="url(#fade)" stroke="#dbe3ee"/>
   </g>
 
   <g id="containers">
-    <rect x="56" y="144" width="928" height="142" rx="12" fill="#eff6ff" stroke="#dbeafe"/>
-    <rect x="56" y="306" width="928" height="142" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
-    <rect x="56" y="468" width="928" height="142" rx="12" fill="#fff7ed" stroke="#fed7aa"/>
+    <rect x="56" y="150" width="928" height="132" rx="12" fill="#eff6ff" stroke="#dbeafe"/>
+    <rect x="56" y="298" width="928" height="132" rx="12" fill="#fff7ed" stroke="#fed7aa"/>
+    <rect x="56" y="446" width="928" height="132" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+    <rect x="56" y="652" width="928" height="84" rx="12" fill="#fffbeb" stroke="#fde68a"/>
   </g>
 
   <g id="nodes">
-    <rect x="110" y="214" width="393" height="16" rx="5" fill="#2563eb"/>
-    <rect x="110" y="262" width="860" height="16" rx="5" fill="#f59e0b"/>
-    <rect x="110" y="376" width="490" height="16" rx="5" fill="#2563eb"/>
-    <rect x="110" y="424" width="301" height="16" rx="5" fill="#f59e0b"/>
-    <rect x="110" y="538" width="487" height="16" rx="5" fill="#2563eb"/>
-    <rect x="110" y="586" width="419" height="16" rx="5" fill="#f59e0b"/>
+    <rect x="190" y="208" width="356.39" height="18" rx="5" fill="#2563eb"/>
+    <rect x="190" y="244" width="780" height="18" rx="5" fill="#f59e0b"/>
+    <rect x="190" y="356" width="780" height="18" rx="5" fill="#2563eb"/>
+    <rect x="190" y="392" width="623.95" height="18" rx="5" fill="#f59e0b"/>
+    <rect x="190" y="504" width="227.45" height="18" rx="5" fill="#2563eb"/>
+    <rect x="190" y="540" width="177.98" height="18" rx="5" fill="#f59e0b"/>
   </g>
 
   <g id="labels">
     <text x="56" y="70" font-size="27" font-weight="700" fill="#0f172a">Хвост latency: p99 записи и поиска</text>
-    <text x="56" y="102" font-size="14" fill="#475569">Пиковые значения p99 в окнах наблюдения отчёта, секунды · логарифмическая шкала от 0,1 с.</text>
-    <text x="56" y="126" font-size="13" fill="#64748b">Пик показывает худший наблюдаемый хвост, а не задержку каждого запроса.</text>
+    <text x="56" y="102" font-size="14" fill="#475569">Пиковые значения p99 в окнах наблюдения, секунды · логарифмическая шкала от 0,1 до 10 с.</text>
+    <text x="56" y="126" font-size="13" fill="#64748b">p99 — худший наблюдаемый хвост, а не средняя задержка. Окна и профили нагрузки различаются.</text>
 
-    <text x="80" y="172" font-size="15" font-weight="700" fill="#0f172a">SG · 31 декабря · конец изоляции</text>
-    <text x="960" y="172" font-size="12" fill="#64748b" text-anchor="end">штатный прогон · pre-окна restore</text>
-    <text x="80" y="208" font-size="12" fill="#1e40af">bulk · запись</text>
-    <text x="80" y="256" font-size="12" fill="#92400e">search · поиск</text>
-    <text x="509" y="208" font-size="14" font-weight="700" fill="#1e40af" text-anchor="end">0,82 с</text>
-    <text x="964" y="256" font-size="14" font-weight="700" fill="#92400e" text-anchor="end">10 с</text>
+    <text x="80" y="182" font-size="16" font-weight="700" fill="#0f172a">SG · 31 декабря</text>
+    <text x="960" y="182" font-size="12" fill="#64748b" text-anchor="end">прежний профиль · 153 с · конец изоляции</text>
+    <text x="80" y="221" font-size="12" fill="#1e40af">bulk · запись</text>
+    <text x="80" y="257" font-size="12" fill="#92400e">search · поиск</text>
+    <text x="558.4" y="221" font-size="14" font-weight="700" fill="#1e40af">0,82 с</text>
+    <text x="960" y="257" font-size="14" font-weight="700" fill="#78350f" text-anchor="end">10 с</text>
 
-    <text x="80" y="334" font-size="15" font-weight="700" fill="#0f172a">NLB · 29 декабря · короткие окна</text>
-    <text x="960" y="334" font-size="12" fill="#64748b" text-anchor="end">верхняя граница диапазона p99</text>
-    <text x="80" y="370" font-size="12" fill="#1e40af">bulk · запись</text>
-    <text x="80" y="418" font-size="12" fill="#92400e">search · поиск</text>
-    <text x="606" y="370" font-size="14" font-weight="700" fill="#1e40af" text-anchor="end">1,38 с</text>
-    <text x="417" y="418" font-size="14" font-weight="700" fill="#92400e" text-anchor="end">0,50 с</text>
+    <text x="80" y="330" font-size="16" font-weight="700" fill="#0f172a">SG · 2 января</text>
+    <text x="960" y="330" font-size="12" fill="#64748b" text-anchor="end">loadgen 1.4.0 · 144 с · полное окно</text>
+    <text x="80" y="369" font-size="12" fill="#1e40af">bulk · запись</text>
+    <text x="80" y="405" font-size="12" fill="#92400e">search · поиск</text>
+    <text x="960" y="369" font-size="14" font-weight="700" fill="#ffffff" text-anchor="end">10 с</text>
+    <text x="826" y="405" font-size="14" font-weight="700" fill="#92400e">3,98 с</text>
 
-    <text x="80" y="496" font-size="15" font-weight="700" fill="#991b1b">SG · 29 декабря · аварийный прогон</text>
-    <text x="960" y="496" font-size="12" fill="#991b1b" text-anchor="end">длинная изоляция · поды пересозданы</text>
-    <text x="80" y="532" font-size="12" fill="#1e40af">bulk · запись</text>
-    <text x="80" y="580" font-size="12" fill="#92400e">search · поиск</text>
-    <text x="603" y="532" font-size="14" font-weight="700" fill="#1e40af" text-anchor="end">1,36 с</text>
-    <text x="535" y="580" font-size="14" font-weight="700" fill="#92400e" text-anchor="end">0,94 с</text>
+    <text x="80" y="478" font-size="16" font-weight="700" fill="#0f172a">NLB · 1 января</text>
+    <text x="960" y="478" font-size="12" fill="#64748b" text-anchor="end">все четыре NLB · 139 с · максимум p99</text>
+    <text x="80" y="517" font-size="12" fill="#1e40af">bulk · запись</text>
+    <text x="80" y="553" font-size="12" fill="#92400e">search · поиск</text>
+    <text x="429.4" y="517" font-size="14" font-weight="700" fill="#1e40af">0,383 с</text>
+    <text x="380" y="553" font-size="14" font-weight="700" fill="#92400e">0,286 с</text>
 
-    <text x="110" y="654" font-size="12" fill="#64748b" text-anchor="middle">0,1</text>
-    <text x="239" y="654" font-size="12" fill="#64748b" text-anchor="middle">0,2</text>
-    <text x="411" y="654" font-size="12" fill="#64748b" text-anchor="middle">0,5</text>
-    <text x="540" y="654" font-size="12" fill="#64748b" text-anchor="middle">1 с</text>
-    <text x="669" y="654" font-size="12" fill="#64748b" text-anchor="middle">2</text>
-    <text x="841" y="654" font-size="12" fill="#64748b" text-anchor="middle">5</text>
-    <text x="970" y="654" font-size="12" fill="#64748b" text-anchor="middle">10 с</text>
+    <text x="190" y="632" font-size="12" fill="#64748b" text-anchor="middle">0,1 с</text>
+    <text x="307.4" y="632" font-size="12" fill="#64748b" text-anchor="middle">0,2</text>
+    <text x="462.6" y="632" font-size="12" fill="#64748b" text-anchor="middle">0,5</text>
+    <text x="580" y="632" font-size="12" fill="#64748b" text-anchor="middle">1 с</text>
+    <text x="697.4" y="632" font-size="12" fill="#64748b" text-anchor="middle">2</text>
+    <text x="852.6" y="632" font-size="12" fill="#64748b" text-anchor="middle">5</text>
+    <text x="970" y="632" font-size="12" fill="#64748b" text-anchor="middle">10 с</text>
 
-    <text x="56" y="684" font-size="12" font-weight="700" fill="#166534">После restore SG 31 декабря: bulk p99 0,12–0,18 с · search ≈ 0,098 с.</text>
-    <text x="56" y="708" font-size="12" fill="#64748b">NLB: нулевые ошибки видны только в окнах 4–17 с и не доказывают ноль ошибок за всю паузу 180 с.</text>
+    <text x="80" y="680" font-size="14" font-weight="700" fill="#92400e">SG · 1 января · 610–620 с: p99 в сводке не приведён</text>
+    <text x="80" y="706" font-size="13" fill="#78350f">Это пробел данных, а не нулевая задержка. Остальные показатели длительной изоляции — на графиках ошибок и кластера.</text>
+    <text x="80" y="726" font-size="12" font-weight="700" fill="#166534">После restore SG 31 декабря: bulk p99 0,12–0,18 с · search ≈ 0,098 с.</text>
+
+    <text x="960" y="756" font-size="12" fill="#64748b" text-anchor="end">Данные: отчёты 31.12.2026, 01.01.2027 и 02.01.2027</text>
   </g>
 
-  <g id="connections" fill="none">
-    <path d="M110 630H970" stroke="#94a3b8"/>
-  </g>
+  <g id="connections"/>
 </svg>
