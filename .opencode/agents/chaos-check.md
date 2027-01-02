@@ -1,7 +1,7 @@
 ---
 description: Проверяет, что заданная зона изолирована: нода не Ready, VM RUNNING, InternalIP тихий. Не запускает изоляцию и не восстанавливает зону.
 mode: subagent
-model: openai/gpt-6-luna-pro
+model: deepseek/deepseek-v4.1-flash-1214
 permission:
   edit: deny
   bash:
