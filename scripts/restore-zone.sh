@@ -36,7 +36,22 @@ case "$METHOD" in
 esac
 
 DEADLINE=$(( $(date +%s) + RESTORE_TIMEOUT ))
+RESTORE_START_EPOCH="$(date +%s)"
 log_yc "RESTORE START zone=$ZONE method=$METHOD deadline=$((DEADLINE)) call_timeout=$YC_CALL_TIMEOUT"
+
+# Закрывает isolate-окно в момент фактического восстановления (#78).
+# Аннотация isolate start была поставлена в isolate-zone.sh и до этого
+# момента оставалась открытой; здесь же фиксируется реальное время конца
+# воздействия в chaos-events.tsv для collect-chaos-report.sh.
+close_isolate_window() {
+  local kind="$1" scope="$2"
+  log_chaos_event "$kind" "$ZONE" "$scope" end "$RESTORE_START_EPOCH"
+  if [ "$kind" = "nlb" ]; then
+    "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate NLB $scope end" nlb isolate "$ZONE" "$scope" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
+  else
+    "$ROOT/scripts/annotate-grafana.sh" "zone $ZONE: isolate SG $scope end" sg isolate "$ZONE" "$scope" end >&2 || echo "annotate: предупреждение, аннотация не записана" >&2
+  fi
+}
 
 sleep_to_deadline_or_interval() {
   local interval="$1" now left
@@ -149,6 +164,10 @@ if [ "$METHOD" = "sg" ]; then
     exit 1
   fi
 
+  close_isolate_window sg "$ELASTIC_MASTER_NG"
+  close_isolate_window sg "$ELASTIC_DATA_NG"
+  close_isolate_window sg "$APP_NG"
+
   # Запускаем restore всех трёх node group асинхронно. Не ждём pending
   # серверные операции isolate: YC сам прерывает их новой операцией update
   # (multiple operations on the same target), а запоздалый isolate не может
@@ -179,6 +198,10 @@ else
     echo "state неполный: нет id NLB" >&2
     exit 1
   fi
+  close_isolate_window nlb "$NLB_TRAEFIK_ID"
+  close_isolate_window nlb "$NLB_VMINSERT_ID"
+  close_isolate_window nlb "$NLB_APP_TRAEFIK_ID"
+  close_isolate_window nlb "$NLB_APP_PUBLIC_ID"
   pids=()
   enable_zone_nlb "$NLB_TRAEFIK_ID" & pids+=("$!")
   enable_zone_nlb "$NLB_VMINSERT_ID" & pids+=("$!")

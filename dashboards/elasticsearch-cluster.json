@@ -901,7 +901,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(max by (name) (elasticsearch_indices_docs_primary{cluster_name=\"elastic\", name=~\"elastic-es-data-.*\"}))"
+              "expr": "sum(max by (name) (elasticsearch_indices_docs_primary{cluster_name=\"elastic\", index=\"load\", name=~\"elastic-es-data-.*\"}))"
             }
           ],
           "gridPos": {
@@ -947,7 +947,7 @@
           "targets": [
             {
               "refId": "A",
-              "expr": "sum(max by (name) (elasticsearch_indices_docs_total{cluster_name=\"elastic\", name=~\"elastic-es-data-.*\"}))"
+              "expr": "sum(max by (name) (elasticsearch_indices_docs_total{cluster_name=\"elastic\", index=\"load\", name=~\"elastic-es-data-.*\"}))"
             }
           ],
           "gridPos": {
