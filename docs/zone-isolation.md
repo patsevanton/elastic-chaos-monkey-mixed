@@ -1,7 +1,5 @@
 # Изоляция зоны `ru-central1-a`
 
-![Изоляция зоны ru-central1-a: два метода](zone-isolation.svg)
-
 ## Механизм и state
 
 Пустой SG `zone-isolation` и четыре NLB стенда. `lifecycle.ignore_changes` на `security_group_ids` у всех девяти node group. Переключение только `./scripts/isolate-zone.sh` / `./scripts/restore-zone.sh`. State: `.state/zone-isolate.env` (`METHOD`, SG или id NLB, id серверных операций). Журнал вызовов `yc` с длительностью, id и статусом операций — `.state/yc-calls.log`.
