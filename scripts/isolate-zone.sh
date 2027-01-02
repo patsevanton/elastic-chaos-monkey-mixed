@@ -9,10 +9,13 @@ source "$ROOT/scripts/lib-yc.sh"
 usage() {
   cat >&2 <<USAGE
 usage: isolate-zone.sh ru-central1-a [--method sg|nlb-disable] [--nlb-hold СЕКУНД]
+                       [--ng elastic-master-a|elastic-data-a|app-a] [--nlb-id ID]
   --method sg          пустой security group на node group зоны (по умолчанию)
   --method nlb-disable disable-zones на всех четырёх NLB стенда
   --nlb-hold СЕКУНД   на сколько секунд (180 по умолчанию) NLB сами включат зону,
                        если restore не успел; округляется вверх до минут
+  --ng NAME            изолировать одну node group вместо всех трёх (SG)
+  --nlb-id ID          отключить один NLB вместо всех четырёх (nlb-disable)
 
 Таймауты (переменные окружения, секунды):
   YC_CALL_TIMEOUT      таймаут одного вызова yc (по умолчанию 60)
@@ -25,6 +28,8 @@ ZONE=""
 METHOD="sg"
 NLB_HOLD="${NLB_HOLD:-180}"
 ISOLATE_TIMEOUT="${ISOLATE_TIMEOUT:-180}"
+SCOPE_NG=""
+SCOPE_NLB_ID=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --method)
@@ -37,6 +42,16 @@ while [ "$#" -gt 0 ]; do
       NLB_HOLD="$2"; shift 2 ;;
     --nlb-hold=*)
       NLB_HOLD="${1#*=}"; shift ;;
+    --ng)
+      [ "$#" -ge 2 ] || { echo "нужен аргумент у --ng" >&2; exit 1; }
+      SCOPE_NG="$2"; shift 2 ;;
+    --ng=*)
+      SCOPE_NG="${1#*=}"; shift ;;
+    --nlb-id)
+      [ "$#" -ge 2 ] || { echo "нужен аргумент у --nlb-id" >&2; exit 1; }
+      SCOPE_NLB_ID="$2"; shift 2 ;;
+    --nlb-id=*)
+      SCOPE_NLB_ID="${1#*=}"; shift ;;
     -h|--help)
       usage; exit 0 ;;
     ru-central1-*)
@@ -55,6 +70,15 @@ case "$METHOD" in
   sg|nlb-disable) ;;
   *) echo "метод только sg или nlb-disable, а не $METHOD" >&2; exit 1 ;;
 esac
+if [ "$METHOD" = "sg" ]; then
+  [ -z "$SCOPE_NLB_ID" ] || { echo "--nlb-id применим только с --method nlb-disable" >&2; exit 1; }
+  case "$SCOPE_NG" in
+    ''|elastic-master-a|elastic-data-a|app-a) ;;
+    *) echo "--ng только elastic-master-a, elastic-data-a или app-a, а не $SCOPE_NG" >&2; exit 1 ;;
+  esac
+else
+  [ -z "$SCOPE_NG" ] || { echo "--ng применим только с --method sg" >&2; exit 1; }
+fi
 case "$NLB_HOLD" in
   ''|*[!0-9]*|0) echo "--nlb-hold должен быть целым числом секунд больше нуля" >&2; exit 1 ;;
 esac
@@ -126,6 +150,7 @@ if [ "$METHOD" = "sg" ]; then
   DATA_SUBNETS="$(ng_subnets "$DATA_JSON")"
   APP_SUBNETS="$(ng_subnets "$APP_JSON")"
   SG_ID="$(terraform -chdir=terraform output -raw zone_isolation_sg_id)"
+  ISOLATE_NGS="${SCOPE_NG:-$MASTER_NG,$DATA_NG,$APP_NG}"
 
   cat > "$STATE_FILE" <<STATE
 METHOD=$METHOD
@@ -136,6 +161,7 @@ APP_NG=$APP_NG
 ELASTIC_MASTER_SG=$MASTER_SG
 ELASTIC_DATA_SG=$DATA_SG
 APP_SG=$APP_SG
+ISOLATE_NGS=$ISOLATE_NGS
 STATE
 else
   TRAEFIK_IP="$(timeout "${YC_CALL_TIMEOUT}s" kubectl --context elastic -n traefik get svc traefik -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
@@ -151,6 +177,15 @@ else
     echo "не нашли NLB traefik=$NLB_TRAEFIK_ID vminsert=$NLB_VMINSERT_ID app-traefik=$NLB_APP_TRAEFIK_ID app-public=$NLB_APP_PUBLIC_ID" >&2
     exit 1
   fi
+  if [ -n "$SCOPE_NLB_ID" ]; then
+    case "$SCOPE_NLB_ID" in
+      "$NLB_TRAEFIK_ID"|"$NLB_VMINSERT_ID"|"$NLB_APP_TRAEFIK_ID"|"$NLB_APP_PUBLIC_ID") ;;
+      *) echo "--nlb-id $SCOPE_NLB_ID не входит в четыре NLB стенда" >&2; exit 1 ;;
+    esac
+    ISOLATE_NLB_IDS="$SCOPE_NLB_ID"
+  else
+    ISOLATE_NLB_IDS="$NLB_TRAEFIK_ID,$NLB_VMINSERT_ID,$NLB_APP_TRAEFIK_ID,$NLB_APP_PUBLIC_ID"
+  fi
 
   cat > "$STATE_FILE" <<STATE
 METHOD=$METHOD
@@ -159,6 +194,7 @@ NLB_TRAEFIK_ID=$NLB_TRAEFIK_ID
 NLB_VMINSERT_ID=$NLB_VMINSERT_ID
 NLB_APP_TRAEFIK_ID=$NLB_APP_TRAEFIK_ID
 NLB_APP_PUBLIC_ID=$NLB_APP_PUBLIC_ID
+ISOLATE_NLB_IDS=$ISOLATE_NLB_IDS
 STATE
 fi
 
@@ -226,26 +262,38 @@ disable_zone_nlb() {
 }
 
 if [ "$METHOD" = "sg" ]; then
-  echo "isolate $ZONE method=sg sg=$SG_ID ng=$MASTER_NG,$DATA_NG,$APP_NG"
-  # Асинхронные update возвращают id операции сразу; серверные операции трёх
-  # node group идут параллельно, дальше их статус опрашивается с таймаутом.
-  MASTER_OP="$(apply_isolation_sg "$MASTER_NG" "$MASTER_SUBNETS" ELASTIC_MASTER_ISOLATE_OP)"
-  DATA_OP="$(apply_isolation_sg "$DATA_NG" "$DATA_SUBNETS" ELASTIC_DATA_ISOLATE_OP)"
-  APP_OP="$(apply_isolation_sg "$APP_NG" "$APP_SUBNETS" APP_ISOLATE_OP)"
+  echo "isolate $ZONE method=sg sg=$SG_ID ng=$ISOLATE_NGS"
+  # Асинхронные update возвращают id операции сразу; серверные операции
+  # выбранных node group идут параллельно, дальше их статус опрашивается с таймаутом.
+  declare -A NG_SUBNETS=(
+    ["$MASTER_NG"]="$MASTER_SUBNETS"
+    ["$DATA_NG"]="$DATA_SUBNETS"
+    ["$APP_NG"]="$APP_SUBNETS"
+  )
+  declare -A NG_KEYS=(
+    ["$MASTER_NG"]=ELASTIC_MASTER_ISOLATE_OP
+    ["$DATA_NG"]=ELASTIC_DATA_ISOLATE_OP
+    ["$APP_NG"]=APP_ISOLATE_OP
+  )
+  declare -A NG_OPS=()
+  IFS=',' read -r -a NG_LIST <<<"$ISOLATE_NGS"
+  for ng in "${NG_LIST[@]}"; do
+    NG_OPS["$ng"]="$(apply_isolation_sg "$ng" "${NG_SUBNETS[$ng]}" "${NG_KEYS[$ng]}")"
+  done
   # Серверная операция update при изоляции остаётся pending (node group
   # RECONCILING), пока пустой SG не вернут; поэтому изоляция считается
-  # завершённой, когда node-group get подтверждает SG на всех трёх группах.
-  ng_wait_sg "$MASTER_NG" "$SG_ID" "isolate $MASTER_NG" "$DEADLINE" "$MASTER_OP"
-  ng_wait_sg "$DATA_NG" "$SG_ID" "isolate $DATA_NG" "$DEADLINE" "$DATA_OP"
-  ng_wait_sg "$APP_NG" "$SG_ID" "isolate $APP_NG" "$DEADLINE" "$APP_OP"
-  log_yc "VERIFY isolate $MASTER_NG,$DATA_NG,$APP_NG sg=$SG_ID"
+  # завершённой, когда node-group get подтверждает SG на выбранных группах.
+  for ng in "${NG_LIST[@]}"; do
+    ng_wait_sg "$ng" "$SG_ID" "isolate $ng" "$DEADLINE" "${NG_OPS[$ng]}"
+  done
+  log_yc "VERIFY isolate $ISOLATE_NGS sg=$SG_ID"
 else
-  echo "isolate $ZONE method=nlb-disable hold=${HOLD_MIN}m nlb=$NLB_TRAEFIK_ID,$NLB_VMINSERT_ID,$NLB_APP_TRAEFIK_ID,$NLB_APP_PUBLIC_ID"
+  echo "isolate $ZONE method=nlb-disable hold=${HOLD_MIN}m nlb=$ISOLATE_NLB_IDS"
   pids=()
-  disable_zone_nlb "$NLB_TRAEFIK_ID" & pids+=("$!")
-  disable_zone_nlb "$NLB_VMINSERT_ID" & pids+=("$!")
-  disable_zone_nlb "$NLB_APP_TRAEFIK_ID" & pids+=("$!")
-  disable_zone_nlb "$NLB_APP_PUBLIC_ID" & pids+=("$!")
+  IFS=',' read -r -a NLB_LIST <<<"$ISOLATE_NLB_IDS"
+  for id in "${NLB_LIST[@]}"; do
+    disable_zone_nlb "$id" & pids+=("$!")
+  done
   fail=0
   for p in "${pids[@]}"; do
     if ! wait "$p"; then fail=1; fi

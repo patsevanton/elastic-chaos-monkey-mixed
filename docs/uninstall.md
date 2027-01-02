@@ -21,6 +21,8 @@ helm --kube-context app uninstall traefik -n traefik 2>/dev/null
 helm --kube-context app uninstall prometheus-operator-crds -n monitoring 2>/dev/null
 kubectl --context app delete namespace load goldpinger vmks cnpg-system traefik monitoring --ignore-not-found
 kubectl --context app delete priorityclass vmks-critical --ignore-not-found
+kubectl --context app delete clusterrolebinding loadgen-node-reader --ignore-not-found
+kubectl --context app delete clusterrole loadgen-node-reader --ignore-not-found
 
 # Кластер elastic
 kubectl --context elastic delete -f manifests/ingress/kibana.yaml -f manifests/ingress/elasticsearch.yaml --ignore-not-found

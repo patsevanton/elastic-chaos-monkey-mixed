@@ -308,6 +308,169 @@
         }
       ],
       "id": 8
+    },
+    {
+      "type": "row",
+      "title": "Ошибки и ретраи (bulk/search)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "collapsed": false,
+      "id": 9
+    },
+    {
+      "type": "timeseries",
+      "title": "Bulk errors by reason",
+      "description": "Ошибочные попытки _bulk по причине: timeout, network, http_429, http_5xx, other (ops/s).",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "VictoriaMetrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (reason) (rate(loadgen_bulk_errors_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "{{reason}}",
+          "refId": "A"
+        }
+      ],
+      "id": 10
+    },
+    {
+      "type": "timeseries",
+      "title": "Bulk retries and ambiguous",
+      "description": "Повторы bulk-попыток по причине и документы с неоднозначным исходом (таймаут/обрыв после отправки) в ops/s.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "VictoriaMetrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (reason) (rate(loadgen_bulk_retries_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "retry {{reason}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(loadgen_bulk_ambiguous_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "ambiguous docs",
+          "refId": "B"
+        }
+      ],
+      "id": 11
+    },
+    {
+      "type": "timeseries",
+      "title": "Search errors by query and reason",
+      "description": "Ошибочные попытки _search по типу запроса (match_all/term/range/aggregation) и причине (timeout, http_5xx, http_429, shard_failed, timed_out, other).",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "VictoriaMetrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (query, reason) (rate(loadgen_search_errors_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "{{query}} {{reason}}",
+          "refId": "A"
+        }
+      ],
+      "id": 12
+    },
+    {
+      "type": "timeseries",
+      "title": "Search retries, shard failures, timeouts",
+      "description": "Повторы поиска, число failed-шардов из ответов _search и ответы с timed_out=true в ops/s.",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "VictoriaMetrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "fillOpacity": 15,
+            "lineWidth": 2
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(loadgen_search_retries_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "retries",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(loadgen_search_shards_failed_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "shards failed",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(rate(loadgen_search_timed_out_total{cluster_name=~\"$cluster\"}[1m]))",
+          "legendFormat": "timed out",
+          "refId": "C"
+        }
+      ],
+      "id": 13
     }
   ]
 }

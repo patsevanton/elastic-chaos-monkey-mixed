@@ -1,9 +1,16 @@
 image:
   repository: ghcr.io/patsevanton/elastic-chaos-monkey-mixed
-  tag: "1.3.1"
+  tag: "1.4.0"
   pullPolicy: IfNotPresent
 esURL: http://elastic.10.0.1.33.sslip.io
 replicaCount: 60
+bulkBatch: 100
+bulkRetries: 3
+searchRetries: 1
+requestTimeout: 10s
+retryBackoff: 200ms
+indexShards: 1
+indexReplicas: 2
 resources:
   requests:
     cpu: 10m
