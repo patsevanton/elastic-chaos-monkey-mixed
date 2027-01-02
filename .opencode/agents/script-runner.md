@@ -1,7 +1,7 @@
 ---
 description: Запускает простые скрипты репозитория — isolate-zone.sh, restore-zone.sh, chaos-run.sh. Не анализирует и не проверяет результат.
 mode: subagent
-model: openai/gpt-6-luna-pro
+model: deepseek/deepseek-v4.1-flash-1214
 permission:
   bash: allow
   edit: deny
